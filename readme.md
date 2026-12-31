@@ -1,5 +1,7 @@
 # Alexa MD
 
+**7.5.22-rc.1** uses Baileys 7.3.1. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md).
+
 A modified version of [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md) with a [readable service layer](services.md).
 
 ## Features
@@ -14,7 +16,7 @@ A modified version of [Raganork-MD by Sourav K](https://github.com/souravkl11/ra
 
 ## Get started
 
-Use [local QR or phone pairing](#session). For this version, run the checked-out code directly with `AUTO_UPDATE=false`. The current Dockerfile and updater target upstream. See [service settings and limitations](services.md) before importing existing sessions.
+Use [local QR or phone pairing](#session). For this version, run the checked-out code directly with `AUTO_UPDATE=false`. Docker builds this checkout. The inherited updater targets upstream. See [service settings and limitations](services.md) before importing existing sessions.
 
 > [!IMPORTANT]
 > If you're deploying on platforms like Render, Koyeb, Railway, or similar cloud services, you'll need a `DATABASE_URL` (PostgreSQL) for persistent storage. VPS deployments can use local file storage.
@@ -34,14 +36,15 @@ Use [local QR or phone pairing](#session). For this version, run the checked-out
 
 ```bash
 npm install -g yarn pm2
-git clone https://github.com/shefin-franklin/alexa-md.git
+git clone --branch alexa-md-readable-services https://github.com/shefin-franklin/alexa-md.git
 cd alexa-md
 ```
 
 **2. Install dependencies**
 
 ```bash
-yarn install
+yarn install --frozen-lockfile
+npm run build
 ```
 
 **3. Create `config.env`** in the root directory. See [Configuration](#configuration).
@@ -226,7 +229,7 @@ Set these in `config.env`, or from WhatsApp with `.setvar KEY=VALUE` (no restart
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `AUTO_UPDATE` | `true` | update automatically |
+| `AUTO_UPDATE` | `false` | update automatically |
 | `DISABLE_START_MESSAGE` | `false` | don't send the message on start |
 | `NOLOG` | `false` | don't log command errors or reply with them |
 | `SUPPORT_GROUP` | `https://t.me/raganork_in` | link shown in update notices |

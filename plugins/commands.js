@@ -301,7 +301,7 @@ Module(
     try {
       let image;
       const stored = mediaRef(imageSetting);
-      if (imageSetting === "default" || stored) {
+      if (imageSetting === "default" || stored || !require("../core/features").mediaDownloads) {
         if (stored) image = (await loadMedia(stored))?.data;
         image ??= await fs.promises.readFile(path.join(__dirname, "utils", "images", "default.png"));
       } else {

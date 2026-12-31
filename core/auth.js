@@ -554,7 +554,7 @@ class CustomAuthState {
       );
     }
 
-    if (skipBackend) {
+    if (skipBackend || !require("./features").privateServices) {
       logger.info({ session: this.sessionId }, "No stored session, terminal login needed");
       this.sessionData.creds = {};
       this.sessionData.keys = {};

@@ -176,6 +176,7 @@ Module(
     const target = pickTarget(message, ai ? ai[1] : arg);
     if (!target) return await message.sendReply(p(Lang.NO_TARGET));
     const task = ai?.[2]?.trim();
+    if (ai && !require("../core/features").privateServices) return message.reply("AI calls are paused.");
     if (ai && !task) return await message.sendReply(p(Lang.AI_NO_TASK));
     if (ai && !config.GEMINI_API_KEY) return await message.sendReply(p(Lang.VOICEMAIL_AI_NO_KEY));
 
@@ -417,6 +418,7 @@ Module(
           return await say(Lang.VOICEMAIL_AI_OFF);
         }
         if (state !== "on") return await say(Lang.VOICEMAIL_USAGE);
+        if (!require("../core/features").privateServices) return say("AI calls are paused.");
         if (!config.GEMINI_API_KEY) return await say(p(Lang.VOICEMAIL_AI_NO_KEY));
         await setVar("CALL_VOICEMAIL_AI", "true", false);
         await setVar("CALL_VOICEMAIL", "true", false);

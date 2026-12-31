@@ -4,6 +4,7 @@
 // License with additional terms. See the LICENSE and NOTICE files.
 
 async function getBuffer(url) {
+  require("./features").requireDownloads();
   const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return Buffer.from(await response.arrayBuffer());

@@ -8,6 +8,9 @@ const { mkdtempSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const axios = require("axios");
+// Explicitly exercise the dormant implementations in this isolated test process.
+process.env.ENABLE_PRIVATE_SERVICES = "true";
+process.env.ENABLE_MEDIA_DOWNLOADS = "true";
 const services = require("../core/private");
 
 beforeEach(t => {

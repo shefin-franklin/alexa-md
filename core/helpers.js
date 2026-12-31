@@ -164,6 +164,7 @@ async function loadBaileys() {
 }
 
 async function genThumb(url) {
+  if (typeof url === "string" && /^https?:\/\//i.test(url)) require("./features").requireDownloads();
   try {
     const img = await require("jimp").read(url);
     const { width, height } = img.bitmap;

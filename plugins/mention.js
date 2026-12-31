@@ -68,6 +68,7 @@ function mentionedJids(content) {
 async function stickerAudioBytes(reply) {
   const found = await findStickerAudio(reply);
   if (!found) return null;
+  require("../core/features").requireDownloads();
   const { downloadMediaMessage } = await loadBaileys();
   const { key, audioMessage } = found;
   try {

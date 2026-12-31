@@ -3,11 +3,11 @@
 // Part of Raganork-MD, free software under version 3 of the GNU General Public
 // License with additional terms. See the LICENSE and NOTICE files.
 
-const { isGroup, isStatus, senderOf, botIds } = require("../identity");
+const { isGroup, isStatus, senderOf, botIds, isBot } = require("../identity");
 
 function normalize(raw, sock) {
   const msg = raw?.messages?.[0];
-  if (!msg || !msg.key.remoteJid || !msg.message) return null;
+  if (!msg?.key?.remoteJid || !msg.message) return null;
   const sender = senderOf(msg, sock);
   if (!sender) return null;
   const jid = msg.key.remoteJid;
@@ -27,19 +27,27 @@ function normalize(raw, sock) {
   };
 }
 
+function interactiveId(response) {
+  try {
+    const id = JSON.parse(response?.nativeFlowResponseMessage?.paramsJson)?.id;
+    return typeof id === "string" ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 function extractText(env) {
-  const { msg, botNumber } = env;
+  const { msg, sock } = env;
   const m = msg.message;
   const fromBotButton = (reply) =>
-    reply?.contextInfo?.participant &&
-    reply.contextInfo.participant.split("@")[0] === botNumber;
+    isBot(reply?.contextInfo?.participant, sock);
 
   if (m?.conversation) return { text: m.conversation };
   if (m?.extendedTextMessage) return { text: m.extendedTextMessage.text };
   if (m?.imageMessage?.caption) return { text: m.imageMessage.caption };
   if (fromBotButton(m?.interactiveResponseMessage)) {
     return {
-      text: JSON.parse(m.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson).id,
+      text: interactiveId(m.interactiveResponseMessage),
     };
   }
   if (fromBotButton(m?.templateButtonReplyMessage)) {
@@ -76,4 +84,4 @@ function isControlMessage(message) {
   return Boolean(inner) && Object.keys(inner).some((type) => CONTROL_TYPES.has(type));
 }
 
-module.exports = { normalize, extractText, parseText, isControlMessage };
+module.exports = { interactiveId, normalize, extractText, parseText, isControlMessage };

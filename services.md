@@ -1,5 +1,7 @@
 # Alexa MD service layer
 
+**7.5.22-rc.1** uses Baileys 7.3.1. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md).
+
 This modified version is based on [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md). The readable implementation in [core/private.js](core/private.js) follows the interfaces used by the checked-in callers. It does not include upstream secrets or reproduce undocumented server protocols.
 
 ## Run with no private backend
@@ -13,7 +15,7 @@ AUTO_UPDATE=false
 
 Run `node index.js` and link your own account in WhatsApp's Linked Devices screen. For phone pairing use `SESSION=pair`. A local account skips remote credential import. Existing database sessions are read first. Back up the database before changing any session identifiers, since the existing startup cleanup can delete unlisted sessions.
 
-The current Dockerfile clones the upstream repository, and the updater still targets upstream. Run this checkout directly and leave auto-update off to keep the replacement. Never share the startup logs, database, QR image, pairing codes or session IDs.
+Docker builds this checkout. Leave auto-update off because the updater still targets upstream. Never share the startup logs, database, QR image, pairing codes or session IDs.
 
 ## Chat commands
 

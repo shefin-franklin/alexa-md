@@ -1,0 +1,17 @@
+**
+!package.json
+!yarn.lock
+!index.js
+!config.js
+!main.js
+!LICENSE
+!NOTICE
+!core/
+!lib/
+!plugins/
+!scripts/
+!test/
+**/*.env
+**/.env*
+**/*.db*
+**/node_modules/

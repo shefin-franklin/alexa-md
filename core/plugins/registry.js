@@ -6,10 +6,11 @@
 const path = require("path");
 const config = require("../../config");
 
+const features = require("../features");
 const commands = [];
 let currentSource = null;
 
-const VALID_EVENTS = ["photo", "image", "text", "button", "group-update", "message", "start"];
+const VALID_EVENTS = ["photo", "image", "video", "audio", "sticker", "document", "album", "text", "button", "group-update", "message", "start"];
 
 function escapeRegex(str) {
   return String(str).replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
@@ -154,6 +155,9 @@ function Module(info, func) {
     hidden("useHandler", info.handler ?? true);
   }
 
+  const name = commandName(commandInfo);
+  if (!features.privateServices && ["services", "speak", "tts", "find", "spotify"].includes(name)) return commandInfo;
+  if (!features.mediaDownloads && ["setimage", "vv", "pp", "gpp"].includes(name)) return commandInfo;
   commands.push(commandInfo);
   return commandInfo;
 }

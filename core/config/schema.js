@@ -81,7 +81,7 @@ const entries = {
   SUDO: { type: "string", default: "" },
   LANGUAGE: { type: "string", default: "english", scope: "global", restart: true },
   TZ: { type: "string", default: "", scope: "global" },
-  AUTO_UPDATE: { type: "bool", default: true, scope: "global" },
+  AUTO_UPDATE: { type: "bool", default: false, scope: "global" },
   SUPPORT_GROUP: { type: "string", default: "https://t.me/raganork_in" },
   MAX_RECONNECT_ATTEMPTS: { type: "int", default: 10, scope: "global" },
   CMD_CONCURRENCY: { type: "int", default: 8, scope: "global" },

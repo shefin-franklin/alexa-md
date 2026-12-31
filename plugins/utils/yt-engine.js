@@ -596,7 +596,8 @@ async function sabrDownload(attempt, videoId, kind, quality, { bestAudio = false
   };
 }
 
-function download(videoId, kind = "audio", quality = "360p", options = {}) {
+async function download(videoId, kind = "audio", quality = "360p", options = {}) {
+  require("../../core/features").requireDownloads();
   return withClients((attempt) => sabrDownload(attempt, videoId, kind, quality, options));
 }
 

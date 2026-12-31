@@ -57,7 +57,7 @@ function loud(pcm) {
   return Math.sqrt(sum / (pcm.length >> 1 || 1)) > VOICE_LEVEL;
 }
 
-const screeningOn = () => config.CALL_VOICEMAIL_AI === true && Boolean(config.GEMINI_API_KEY);
+const screeningOn = () => require("../../features").privateServices && config.CALL_VOICEMAIL_AI === true && Boolean(config.GEMINI_API_KEY);
 
 const spokenLanguage = () => LANGUAGES[String(config.LANGUAGE || "").toLowerCase()] || "English";
 // a profile name can be a number or emojis, which must not be read out as a name

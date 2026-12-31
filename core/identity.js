@@ -44,20 +44,22 @@ const isStatus = (jid) => jid === "status@broadcast";
 
 function botIds(sock) {
   const user = sock?.user;
-  const lidNumber = user?.lid?.split(":")[0];
-  const pnNumber = user?.id?.split(":")[0];
+  const lidNumber = user?.lid?.split(/[:@]/)[0];
+  const pnNumber = user?.id?.split(/[:@]/)[0];
   return {
     lidNumber,
     pnNumber,
-    lid: `${lidNumber}@lid`,
-    pn: `${pnNumber}@s.whatsapp.net`,
+    lid: lidNumber ? `${lidNumber}@lid` : pnNumber ? `${pnNumber}@s.whatsapp.net` : undefined,
+    pn: pnNumber ? `${pnNumber}@s.whatsapp.net` : undefined,
     rawLid: user?.lid,
   };
 }
 
 function isBot(jid, sock) {
-  const { lidNumber } = botIds(sock);
-  return Boolean(jid) && jid.includes(lidNumber);
+  if (typeof jid !== "string" || !jid) return false;
+  const { lid, pn } = botIds(sock);
+  const bare = jid.replace(/:\d+@/, "@");
+  return bare === lid || bare === pn;
 }
 
 function isOwner(jid, sock) {
@@ -106,13 +108,13 @@ function senderOf(msg, sock) {
   const key = msg.key;
   if (isGroup(key.remoteJid)) return key.participant || key.participantAlt;
   if (key.fromMe) return botIds(sock).lid;
-  return key.addressingMode === "pn" ? key.remoteJidAlt : key.remoteJid;
+  return key.addressingMode === "pn" ? key.remoteJidAlt || key.remoteJid : key.remoteJid;
 }
 
 // unlike senderOf, a fromMe PM gives the other party, not the bot
 function messageSender(key) {
   if (isGroup(key.remoteJid)) return key.participant || key.participantAlt;
-  return key.remoteJid.endsWith("lid") ? key.remoteJid : key.remoteJidAlt;
+  return key.remoteJid.endsWith("lid") ? key.remoteJid : key.remoteJidAlt || key.remoteJid;
 }
 
 // legacy SUDO numbers are migrated into SUDO_MAP on connect, so they are never read here.

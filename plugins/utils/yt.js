@@ -168,6 +168,7 @@ function muxTracks(dl, output) {
 }
 
 async function downloadVideo(url, quality = "360p") {
+  require("../../core/features").requireDownloads();
   if (!ffmpeg) throw new Error("ffmpeg is required to download videos");
   const info = await getVideoInfo(url);
   const target = /p$/i.test(quality) ? quality.toLowerCase() : `${quality}p`;
@@ -194,6 +195,7 @@ async function downloadVideo(url, quality = "360p") {
 }
 
 async function downloadAudio(url, { best = false, onInfo } = {}) {
+  require("../../core/features").requireDownloads();
   const info = await getVideoInfo(url);
   assertWithinLimits(info, [info.formats.find((f) => f.type === "audio")]);
   if (onInfo) await onInfo(info);
@@ -471,6 +473,7 @@ function failureText(error) {
 const safeFileName = (title) => String(title || "audio").replace(/[\\/:*?"<>|\r\n]+/g, "_").trim().slice(0, 100) || "audio";
 
 async function sendYoutubeAudio(message, url, { asDocument = false, best = false, meta = {}, status = null } = {}) {
+  require("../../core/features").requireDownloads();
   const say = statusReporter(message, status);
   const files = [];
   try {
@@ -515,6 +518,7 @@ async function sendYoutubeAudio(message, url, { asDocument = false, best = false
 }
 
 async function sendYoutubeVideo(message, url, quality = "360p", { status = null } = {}) {
+  require("../../core/features").requireDownloads();
   const say = statusReporter(message, status);
   const files = [];
   try {

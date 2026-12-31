@@ -691,9 +691,28 @@ async function spotifyTrack(url) {
   return { title: meta("title"), artist, thumbnail: publicMedia(meta("image"), ["scdn.co", "spotifycdn.com"]) };
 }
 
-module.exports = {
+const implementations = {
   serviceStatus, fetchInitialSession, createAnnouncementFeed, geminiLive,
   listVoices, tts, aiTTS, identifyMusic, webpToMp4, apiCall,
   instagram, instagramAudio, instagramStory, igStalk, facebook, tiktok,
   pinterestDl, pinterestSearch, spotifyTrack,
 };
+
+const features = require("./features");
+const mediaOperations = new Set([
+  "instagram", "instagramAudio", "instagramStory", "igStalk", "facebook", "tiktok",
+  "pinterestDl", "pinterestSearch", "spotifyTrack", "apiCall",
+]);
+
+// Preserve named imports and the synchronous feed interface while paused.
+for (const [name, fn] of Object.entries(implementations)) {
+  if (!features.privateServices && name === "createAnnouncementFeed") {
+    exports[name] = () => ({ refresh() {}, close() {} });
+  } else if (!features.privateServices) {
+    exports[name] = async () => { throw features.paused("Private services are"); };
+  } else if (!features.mediaDownloads && mediaOperations.has(name)) {
+    exports[name] = async () => features.requireDownloads();
+  } else {
+    exports[name] = fn;
+  }
+}

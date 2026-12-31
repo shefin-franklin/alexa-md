@@ -4,7 +4,7 @@
 // License with additional terms. See the LICENSE and NOTICE files.
 
 const config = require("../config");
-const { GroupUpdate } = require("./constructors");
+const { GroupUpdate } = require("../lib/classes");
 require("./string-format");
 const { commands } = require("./plugins/registry");
 const { loadAll } = require("./plugins/loader");

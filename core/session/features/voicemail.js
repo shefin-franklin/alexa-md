@@ -26,6 +26,7 @@ async function speak(text) {
   const language = String(config.LANGUAGE || "").toLowerCase();
   const malayalam = /[ഀ-ൿ]/.test(text);
   const indian = !malayalam && (language === "manglish" || language === "hinglish");
+  if (!require("../../features").privateServices) return audio.ttsPcm(text, malayalam ? "ml" : TTS_LANGS[language] || "en");
   try {
     return await audio.toCallPcm(await require("../../private").tts(text, { lang: indian ? "en-IN" : null }));
   } catch (err) {

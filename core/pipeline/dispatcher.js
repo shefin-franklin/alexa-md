@@ -5,7 +5,7 @@
 
 const config = require("../../config");
 const context = require("../context");
-const { Message, Image, Video } = require("../constructors");
+const { Message, mediaClass } = require("../../lib/classes");
 const { commands, patternFor, commandName, currentHandlerPrefix } = require("../plugins/registry");
 const { derived } = require("../config/derived");
 const { parseBool } = require("../config/store");
@@ -64,9 +64,10 @@ function matches(cmd, env, pattern = cmd.pattern) {
   if (cmd.on && (jid.endsWith("@newsletter") || (isStatus(jid) && !cmd.status))) return false;
   if (cmd.on && cmd.on !== "group-update" && isControlMessage(msg.message)) return false;
   const patternOk = pattern === undefined || pattern.test(parsedText);
+  const MediaType = mediaClass(cmd.on);
+  if (MediaType) return Boolean(MediaType.content(msg.message)) && patternOk;
   return Boolean(
-    ((cmd.on === "image" || cmd.on === "photo") && msg.message && msg.message.imageMessage !== null && patternOk) ||
-      (pattern !== undefined && pattern.test(parsedText)) ||
+      (pattern !== undefined && patternOk) ||
       (cmd.on === "text" && text) ||
       (cmd.on === "button" &&
         msg.message &&
@@ -74,8 +75,7 @@ function matches(cmd, env, pattern = cmd.pattern) {
           msg.message.listResponseMessage ||
           msg.message.templateButtonReplyMessage)) ||
       (cmd.on === "message" && msg.message) ||
-      (cmd.on === "group-update" && msg.messageStubType) ||
-      (cmd.on === "video" && msg.message && msg.message.videoMessage !== null && patternOk),
+      (cmd.on === "group-update" && msg.messageStubType),
   );
 }
 
@@ -170,9 +170,8 @@ async function reportError(cmd, env, error) {
 const brokenConstructors = new WeakSet();
 
 function build(cmd, env) {
-  if (cmd.on === "image" || cmd.on === "photo") return new Image(env.sock, env.msg);
-  if (cmd.on === "video") return new Video(env.sock, env.msg);
-  return new Message(env.sock, env.msg);
+  const Type = mediaClass(cmd.on) || Message;
+  return new Type(env.sock, env.msg);
 }
 
 async function prepare(cmd, env, disabled, pattern) {

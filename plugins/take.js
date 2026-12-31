@@ -144,6 +144,7 @@ async function isAnimatedWebp(file) {
 
 
 async function stickerAudioToMp4({ audioMessage, key }, animated, webpPath, out) {
+  require("../core/features").requireDownloads();
   const { downloadMediaMessage } = await loadBaileys();
   const audio = await downloadMediaMessage({ key, message: { audioMessage } }, "buffer", {});
   await withTempFile("sticker-audio.ogg", async (audioPath) => {
