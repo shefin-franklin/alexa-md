@@ -1,6 +1,6 @@
 {
   "name": "alexa-md",
-  "version": "7.5.22-rc.1",
+  "version": "7.5.22-rc.2",
   "description": "A multi functional wa bot.",
   "main": "index.js",
   "type": "commonjs",

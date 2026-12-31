@@ -1,6 +1,6 @@
 # Alexa MD service layer
 
-**7.5.22-rc.1** uses Baileys 7.3.1. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md).
+**7.5.22-rc.2** uses Baileys 7.3.1. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md).
 
 This modified version is based on [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md). The readable implementation in [core/private.js](core/private.js) follows the interfaces used by the checked-in callers. It does not include upstream secrets or reproduce undocumented server protocols.
 
