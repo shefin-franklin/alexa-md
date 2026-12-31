@@ -7,6 +7,7 @@ const { Module } = require("../main");
 const {
   pinterestSearch,
   downloadGram,
+  story,
   igAudio,
   pinterestDl,
   tiktok,
@@ -231,25 +232,15 @@ Module(
     use: "download",
   },
   async (message, match) => {
-    let userIdentifier =
-      match[1] !== "" ? match[1] : message.reply_message.text;
+    const input = (match[1] || message.reply_message?.text || "").trim();
 
-    if (
-      userIdentifier &&
-      (userIdentifier.includes("/reel/") ||
-        userIdentifier.includes("/tv/") ||
-        userIdentifier.includes("/p/"))
-    )
-      return;
-    if (!userIdentifier)
-      return await message.sendReply(Lang.NEED_STORY);
+    if (!input) return message.sendReply(Lang.NEED_STORY);
+    const link = input.match(/\bhttps?:\/\/\S+/i)?.[0];
+    const userIdentifier = link?.match(/\/stories\/([^/?#]+)/)?.[1] || input.replace(/^@/, "");
 
-    userIdentifier = !/\bhttps?:\/\/\S+/gi.test(userIdentifier)
-      ? `https://instagram.com/stories/${userIdentifier}/`
-      : userIdentifier.match(/\bhttps?:\/\/\S+/gi)[0];
-
+    let storyData;
     try {
-      var storyData = await downloadGram(userIdentifier);
+      storyData = await story(link || input);
     } catch {
       return await message.sendReply(Lang.SERVER_ERROR_SORRY);
     }
@@ -260,9 +251,6 @@ Module(
         { url: storyData[0] },
         /\.(jpg|jpeg|png|webp)(\?|$)/i.test(storyData[0]) ? "image" : "video"
       );
-    userIdentifier = userIdentifier
-      .replace("https://instagram.com/stories/", "")
-      .split("/")[0];
     let albumObject = storyData.map((storyMediaUrl) => {
       return /\.(jpg|jpeg|png|webp)(\?|$)/i.test(storyMediaUrl)
         ? { image: storyMediaUrl }

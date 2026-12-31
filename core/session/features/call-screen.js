@@ -150,6 +150,7 @@ function createScreen(bot, call, options = {}) {
     opening = "The call just connected. Greet the caller.",
   } = options;
   const priv = require("../../private");
+  const controller = new AbortController();
   const downsample = audio.createDownsampler();
   const transcript = [];
   const spoken = [];
@@ -283,6 +284,7 @@ function createScreen(bot, call, options = {}) {
 
   const stop = () => {
     stopped = true;
+    controller.abort();
     live = false;
     unsay();
     for (const timer of timers) clearTimeout(timer);
@@ -316,6 +318,7 @@ function createScreen(bot, call, options = {}) {
       .geminiLive(
         {
           apiKey: config.GEMINI_API_KEY,
+          signal: controller.signal,
           instruction: instruction || instructionFor(bot.sock?.user?.name),
           voiceName: pickVoice(config.CALL_AI_VOICE),
           tools: [tool],
@@ -328,7 +331,7 @@ function createScreen(bot, call, options = {}) {
         return session;
       })
       .catch((err) => {
-        fail(err?.message || err);
+        if (!stopped) fail(err?.message || err);
         return null;
       });
     return connecting;

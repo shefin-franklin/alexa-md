@@ -15,6 +15,20 @@ Run `node index.js` and link your own account in WhatsApp's Linked Devices scree
 
 The current Dockerfile clones the upstream repository, and the updater still targets upstream. Run this checkout directly and leave auto-update off to keep the replacement. Never share the startup logs, database, QR image, pairing codes or session IDs.
 
+## Chat commands
+
+The examples use the default dot prefix. The host account's owners can run the first three commands. They are disabled on additional accounts linked through `.hatch`.
+
+| Command | What happens |
+| --- | --- |
+| `.services` | Shows local configuration without disclosing URLs, tokens or session IDs. This does not check provider availability, billing, model access or local binaries. |
+| `.speak voices` | Lists the built-in Gemini voice names without calling Google. |
+| `.speak {Kore} Hello` | Sends the supplied text to Gemini and returns MP3 audio. Omit the tag to use the default voice, or use `{random}`. Reply to a text message with `.speak` to read that message aloud. |
+| `.tts voices` | Lists the basic speech languages or the configured Azure catalog. |
+| `.story @username` | Looks for publicly available story media. You can also supply a specific Instagram story URL. |
+
+To enable `.speak`, set `GEMINI_TTS_KEY` or use the account's existing `GEMINI_API_KEY`. The dedicated key takes precedence. Google may charge for usage. Only send text you have permission to share. The command reports provider failures and does not forward failed requests to another service. Ordinary `.tts` still works without a Gemini key.
+
 ## Optional services
 
 Set these values only for features you use. Service URLs must use HTTPS. Keep all secrets out of source control.
@@ -25,13 +39,14 @@ Set these values only for features you use. Service URLs must use HTTPS. Keep al
 | Announcements | `ANNOUNCEMENT_URL`. Disabled when unset. An enabled server can send text to connected bot owners. |
 | Live calls | The call screen supplies `GEMINI_API_KEY`. The optional `GEMINI_LIVE_MODEL` overrides the default model in the code. Use an audio-capable Gemini Live model available to your account. Call audio, prompts and tool definitions go to Google during AI calls. |
 | Speech | Basic TTS sends text to Google Translate TTS. Set both `SPEECH_KEY` and `SPEECH_REGION` to use Microsoft Azure Speech for named voices and gender selection. The existing caller may fall back to Google on service errors. |
+| Gemini speech | Optional `GEMINI_TTS_MODEL` (default `gemini-2.5-flash-preview-tts`) and `GEMINI_TTS_VOICE` (default `Kore`). Choose a speech model available to your project. FFmpeg converts the returned 24 kHz mono PCM locally. |
 | Music identification | `ACR_ACCESS_KEY`, `ACR_ACCESS_SECRET` and optionally `ACR_HOST` for the ACRCloud project. Submitted audio goes to ACRCloud. A no-match response returns null. |
 | Social media | Optional `MEDIA_API_URL` and `MEDIA_API_TOKEN` for a trusted custom resolver. With no resolver, the bot reads public page metadata and uses its existing image search helper for Pinterest. Some sites omit media, restrict access or require redirects. |
 | WebP conversion | Local node-webpmux and FFmpeg with H.264 support. Optional `FFMPEG_PATH`. No upload. |
 
 ## Service reference
 
-Run `node core/private.doc.js` to list all 18 functions, or `node core/private.doc.js fetchInitialSession` for one entry. Both import paths expose the same CommonJS module.
+Run `node core/private.doc.js` to list all 19 functions, or `node core/private.doc.js fetchInitialSession` for one entry. Both import paths expose the same CommonJS module.
 
 The [X-Asena public source](https://github.com/Neeraj-x0/X-Asena/tree/9a4fa22c632326a33ceb15a5a9aa7fa48d6bc377) by Neeraj was used as a feature reference for link fallbacks and ordered saves. Alexa MD runs its own implementation and has no X-Asena runtime dependency.
 
@@ -53,15 +68,18 @@ Concurrent calls for one ID share only the pending import. The database layer se
 data: {"id":"notice-1","text":"Scheduled maintenance"}
 ```
 
-The manager deduplicates and delivers the notices. Calling `refresh()` adapts to account-count changes. Calling `close()` shuts down permanently.
+Named `event: announcement` messages are also supported. The manager deduplicates and delivers the notices. Calling `refresh()` adapts to account-count and URL changes, including disabling the feed. Calling `close()` shuts down permanently.
 
 ### Call and media interfaces
 
 - `geminiLive(options, handlers)` waits for setup acknowledgement. The returned object supports `sendAudio` (16 kHz mono PCM), `sendText` and `close`. Events include 24 kHz audio, caller and assistant transcripts, interruptions, generation and turn boundaries, declared tools and disconnection.
-- `listVoices()` returns entries with locale, voice and gender. The default Google list is a curated set of language choices, without true gender selection. Azure supplies the full named catalog.
-- `tts(text, options)` and `aiTTS(text, options)` return MP3 buffers. Options include lang, speed, gender and voice. Only a forwarding wrapper for aiTTS was present, so this implementation shares the tts contract.
+- `serviceStatus({ geminiKey })` returns the local settings summary used by `.services`.
+- Pass an optional `signal` to `geminiLive` to cancel setup or close the active socket on hangup.
+- `listVoices()` returns entries with locale, voice and gender. The default Google list is a curated set of language choices, without true gender selection. Azure supplies a named catalog cached for one hour per active region. Pass `{ provider: "gemini" }` for the multilingual Gemini list.
+- `tts(text, options)` returns MP3 audio. Options include lang, speed, gender and voice. Basic speech uses the script of the text as a language hint when no language is given.
+- `aiTTS(text, { apiKey, voice, speed })` returns MP3 audio using Gemini when the caller supplies a key or sets `GEMINI_TTS_KEY`. With neither, existing library calls continue to use `tts`. Both speech functions accept up to 5,000 characters and speeds from 0.5 to 2.
 - `identifyMusic(buffer)` returns the first ACRCloud music metadata entry or null.
-- `webpToMp4(path, options)` returns MP4 bytes. The plugin saves these bytes at its output path. Static images use a one-second hold.
+- `webpToMp4(path, options)` returns MP4 bytes. The plugin saves these bytes at its output path. Static images use a one-second hold. Animated stickers use cumulative frame timing, with limits of 3,600 source frames and 120 seconds.
 
 ### Custom media resolver
 
@@ -69,15 +87,17 @@ The manager deduplicates and delivers the notices. Calling `refresh()` adapts to
 
 | Operation | Parameters | Expected JSON result |
 | --- | --- | --- |
-| instagram | url | Array of direct media URLs, including story links passed by the story plugin |
-| instagramStory | user | Array of direct media URLs |
+| instagram | url | Array of direct media URLs for posts and specific story links |
+| instagramStory | user | Array of direct media URLs for a username without its leading @ |
 | instagramAudio, facebook, tiktok | url | Object with a url property |
 | igStalk | username | Object with profile_pic, full_name, followers, following, bio, is_private and posts |
 | pinterestDl | url | Object with status and result (one URL) |
 | pinterestSearch | query, limit | Object with status and result (array of URLs) |
 | spotifyTrack | url | Metadata with title, artist and optional thumbnail |
 
-Built-in readers check public Open Graph tags, player tags and Facebook video metadata. They allow up to four HTTPS redirects within the selected platform's domain list. They do not sign in, enumerate private content or guarantee complete albums. An optional custom media resolver takes precedence over the built-in readers.
+Built-in readers check public Open Graph tags, player tags and Facebook video metadata. They allow up to four HTTPS redirects within the selected platform's domain list. Repeated Instagram tags yield up to 20 unique links, preferring video over poster images. The readers do not sign in, enumerate private content or guarantee complete albums. An optional custom media resolver takes precedence over the built-in readers.
+
+The media adapters require HTTPS links and reject literal IP addresses, embedded credentials, nonstandard ports and common local names in resolver output. These are URL checks only. The operator must still trust the resolver and control the destinations its links and redirects reach. The generic `apiCall` returns raw resolver JSON.
 
 Two additional fallbacks are disabled by default.
 

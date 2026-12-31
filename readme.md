@@ -5,6 +5,7 @@ A modified version of [Raganork-MD by Sourav K](https://github.com/souravkl11/ra
 ## Features
 
 - Voice and video calls from the bot, AI phone calls (Gemini), and voicemail with an AI receptionist
+- [Service commands](services.md#chat-commands) including `.services`, `.speak voices` and `.speak {Kore} Hello`
 - Plugins can add web pages and APIs, protected by a key
 - Several numbers in one process; `.hatch` adds a bot from chat
 - Group management, anti-delete, auto view-once, scheduled messages

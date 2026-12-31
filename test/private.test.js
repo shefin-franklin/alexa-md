@@ -118,7 +118,9 @@ test("Gemini Live waits for setup, passes PCM and transcripts, and handles shutd
     modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: pcm.toString("base64") } }] },
     generationComplete: true, turnComplete: true,
   } });
-  socket.receive({ serverContent: { interrupted: true } });
+  socket.receive({ serverContent: { interrupted: true, modelTurn: { parts: [
+    { inlineData: { mimeType: "audio/pcm;rate=24000", data: pcm.toString("base64") } },
+  ] } } });
   socket.receive({ toolCall: { functionCalls: [{ name: "end_call", args: { urgent: false }, id: "t1" }] } });
   assert.deepEqual(events, [["heard","in"], ["said","out"], ["audio", pcm], ["generated"], ["turn"],
     ["interrupted"], ["tool","end_call",{ urgent: false }]]);
@@ -227,6 +229,11 @@ test("animated sticker preserves multiple frames through the plugin wrapper", as
   const count = execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries",
     "stream=nb_read_frames", "-of", "csv=p=0", output]);
   assert.equal(Number(count), 4);
+  // Lowering the frame rate should preserve a one-second duration.
+  const lowRate = await services.webpToMp4(input, { framerate: 2 });
+  const frames = execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries",
+    "stream=nb_read_frames", "-of", "csv=p=0", "pipe:0"], { input: lowRate });
+  assert.equal(Number(frames), 2);
 });
 
 test("SQLite imports a synthetic backend session but local QR skips retrieval", async t => {
@@ -350,4 +357,190 @@ test("failed scheduled saves retain dirty credentials for the next queued retry"
   await assert.rejects(first, /test failure/);
   await retry;
   assert.equal(JSON.parse((await WhatsappSession.findByPk("retry")).creds).counter, 7);
+});
+
+test("Gemini speech decodes all PCM parts to a real MP3 without putting the key in the URL", async t => {
+  const voices = await services.listVoices({ provider: "gemini" });
+  assert.ok(voices.some(v => v.voice === "Kore"));
+  const pcm = Buffer.alloc(12000).toString("base64");
+  const part = { inlineData: { mimeType: "audio/L16;codec=pcm;rate=24000", data: pcm } };
+  const req = t.mock.method(axios, "request", async () => ({
+    data: { candidates: [{ content: { parts: [part, part] } }] },
+  }));
+  const audio = await services.aiTTS("Hello", { apiKey: "fixture", voice: "kore" });
+  const call = req.mock.calls[0].arguments[0];
+  assert.equal(call.headers["x-goog-api-key"], "fixture");
+  assert.equal(call.url.includes("fixture"), false);
+  assert.equal(call.data.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Kore");
+  const output = JSON.parse(execFileSync("ffprobe",
+    ["-v", "error", "-of", "json", "-count_frames", "-show_streams", "-i", "pipe:0"], { input: audio }));
+  assert.equal(output.streams[0].codec_name, "mp3");
+  assert.equal(output.streams[0].sample_rate, "24000");
+  assert.ok(Number(output.streams[0].nb_read_frames) >= 20);
+  await assert.rejects(services.aiTTS("Hello", { apiKey: "fixture", voice: "invalid" }), e => e.badInput);
+  assert.equal(req.mock.callCount(), 1);
+  req.mock.mockImplementation(async () => ({ data: { candidates: [] } }));
+  await assert.rejects(services.aiTTS("Hello", { apiKey: "fixture" }), /no speech/);
+  assert.equal(req.mock.callCount(), 2);
+});
+
+test("voice catalog coalesces requests, isolates callers and retries failed lookups", async t => {
+  process.env.SPEECH_KEY = "fixture";
+  process.env.SPEECH_REGION = "centralindia";
+  const req = t.mock.method(axios, "request", async () => ({ data: [] }));
+  await assert.rejects(services.listVoices(), /Empty speech catalog/);
+  req.mock.mockImplementation(async () => ({
+    data: [{ Locale: "ta-IN", ShortName: "ta-IN-ExampleNeural", Gender: "Female" }],
+  }));
+  const [first, second] = await Promise.all([services.listVoices(), services.listVoices()]);
+  first[0].voice = "changed";
+  assert.equal(second[0].voice, "ta-IN-ExampleNeural");
+  assert.deepEqual(await services.listVoices(), second);
+  assert.equal(req.mock.callCount(), 2);
+});
+
+test("basic speech detects Indian scripts and respects language overrides", async t => {
+  const req = t.mock.method(axios, "request", async () => ({ data: Buffer.from("fixture") }));
+  for (const [text, lang] of [["வணக்கம்", "ta"], ["ನಮಸ್ಕಾರ", "kn"], ["నమస్కారం", "te"], ["নমস্কার", "bn"]]) {
+    await services.tts(text);
+    assert.equal(new URL(req.mock.calls.at(-1).arguments[0].url).searchParams.get("tl"), lang);
+  }
+  await services.tts("Hello", "ml-IN");
+  assert.equal(new URL(req.mock.calls.at(-1).arguments[0].url).searchParams.get("tl"), "ml");
+});
+
+test("aborted Gemini calls release sockets during setup and after acknowledgement", async t => {
+  const original = global.WebSocket;
+  let socket;
+  global.WebSocket = class {
+    constructor() { socket = this; }
+    close() { this.closed = true; }
+  };
+  t.after(() => { global.WebSocket = original; });
+  const start = signal => services.geminiLive({ apiKey: "fixture", signal });
+  const early = new AbortController();
+  const pending = start(early.signal);
+  early.abort();
+  await assert.rejects(pending, /cancelled/);
+  assert.equal(socket.closed, true);
+  const late = new AbortController();
+  const opened = start(late.signal);
+  socket.onmessage({ data: '{"setupComplete":{}}' });
+  await opened;
+  late.abort();
+  assert.equal(socket.closed, true);
+});
+
+test("named announcements use SSE IDs and disabling the URL closes the existing stream", async t => {
+  process.env.ANNOUNCEMENT_URL = "https://feed.example.test/";
+  let signal;
+  const seen = [];
+  t.mock.method(global, "fetch", async (_, init) => {
+    signal = init.signal;
+    const body = new ReadableStream({ start(controller) {
+      controller.enqueue(Buffer.from('id: one\nevent: announcement\ndata: {"text":"hi"}\n\n'));
+      signal.addEventListener("abort", () => controller.close());
+    } });
+    return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  });
+  const feed = services.createAnnouncementFeed({
+    version: "test", getSessionCount: () => 1, onAnnouncement: (...args) => seen.push(args),
+  });
+  t.after(() => feed.close());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(seen, [["hi", "one"]]);
+  delete process.env.ANNOUNCEMENT_URL;
+  feed.refresh();
+  assert.equal(signal.aborted, true);
+});
+
+test("public Instagram carousel keeps order, removes duplicates and filters unrelated hosts", async t => {
+  const urls = ["https://i.cdninstagram.com/a.jpg", "https://i.cdninstagram.com/b.jpg"];
+  const html = [urls[0], "https://bad.test/other.jpg", ...urls].map(url =>
+    '<meta property="og:image" content="' + url + '">').join("");
+  t.mock.method(axios, "request", async () => ({ data: html }));
+  assert.deepEqual(await services.instagram("https://instagram.com/p/test/"), urls);
+});
+
+test("resolver validates source and output links and limits Pinterest results", async t => {
+  process.env.MEDIA_API_URL = "https://api.example.test/";
+  const req = t.mock.method(axios, "request", async () => ({ data: { url: "https://127.0.0.1/file" } }));
+  await assert.rejects(services.facebook("https://invalid.test/file"), /Unsupported/);
+  assert.equal(req.mock.callCount(), 0);
+  await assert.rejects(services.facebook("https://fb.watch/test"), /Unsupported/);
+  req.mock.mockImplementation(async () => ({ data: ["http://localhost/f"] }));
+  await assert.rejects(services.instagram("https://instagram.com/p/test"), /HTTPS/);
+  req.mock.mockImplementation(async () => ({ data: { status: true, result: ["https://cdn.test/1", "https://cdn.test/2"] } }));
+  assert.deepEqual(await services.pinterestSearch("flowers", 1), { status: true, result: ["https://cdn.test/1"] });
+  assert.deepEqual(await services.pinterestSearch(" "), { status: false, result: [] });
+});
+
+test("story command routes handles and specific Instagram story links separately", async t => {
+  process.env.MEDIA_API_URL = "https://api.example.test/";
+  process.env.SQLITE_PATH = process.env.DATABASE_URL = ":memory:";
+  const req = t.mock.method(axios, "request", async () => ({ data: ["https://cdn.test/a.jpg"] }));
+  require("../plugins/social");
+  const command = require("../main").commands.find(c => c.pattern?.test(".story"));
+  const sent = [];
+  const link = "https://www.instagram.com/stories/test.user/123/";
+  for (const text of [".story @test.user", ".story " + link]) {
+    await command.function({ sendReply: (...args) => sent.push(args) }, text.match(command.pattern));
+  }
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0][1], "image");
+  assert.deepEqual(req.mock.calls.map(c => c.arguments[0].data), [
+    { operation: "instagramStory", params: { user: "test.user" } },
+    { operation: "instagram", params: { url: link } },
+  ]);
+  await assert.rejects(services.instagramStory(".."), /Invalid username/);
+  await assert.rejects(services.instagramStory("https://instagram.com/p/123/"), /Expected/);
+});
+
+test("services and speak commands are owner-only and never display secrets", async t => {
+  process.env.SQLITE_PATH = process.env.DATABASE_URL = ":memory:";
+  process.env.SESSION_IMPORT_URL = "https://secret.example.test/import";
+  process.env.GEMINI_TTS_KEY = "secret-test";
+  process.env.ACR_ACCESS_KEY = "secret-test";
+  process.env.ANNOUNCEMENT_URL = "http://secret.example.test/";
+  const req = t.mock.method(axios, "request", async () => { throw new Error("unexpected request"); });
+  require("../plugins/services");
+  const { commands } = require("../main");
+  const replies = [];
+  async function run(text) {
+    const command = commands.find(c => c.pattern?.test(text));
+    assert.equal(command.fromMe, true);
+    await command.function({
+      sendReply: reply => replies.push(reply), reply_message: { text: "fixture speech" },
+      sendMessage: (audio, type) => replies.push([audio, type]),
+    }, text.match(command.pattern));
+  }
+  await run(".services");
+  assert.doesNotMatch(replies[0], /secret/);
+  assert.match(replies[0], /incomplete credentials/);
+  assert.match(replies[0], /invalid HTTPS endpoint/);
+  await run(".speak voices");
+  assert.match(replies[1], /Kore/);
+  const speech = t.mock.method(services, "aiTTS", async () => Buffer.from("audio"));
+  await run(".speak {Kore}");
+  assert.equal(speech.mock.calls[0].arguments[0], "fixture speech");
+  assert.equal(speech.mock.calls[0].arguments[1].voice, "Kore");
+  assert.equal(replies[2][1], "audio");
+  await require("../core/context").run({ sessionId: "hatch-test" }, async () => {
+    await run(".services");
+    await run(".speak example");
+  });
+  assert.equal(speech.mock.callCount(), 1);
+  assert.equal(replies.length, 5);
+  assert.doesNotMatch(replies[3], /service settings/);
+  assert.equal(req.mock.callCount(), 0);
+});
+
+test("session imports reject reserved key names before passing them to auth", async t => {
+  process.env.SESSION_IMPORT_URL = "https://api.example.test/";
+  const req = t.mock.method(axios, "request", async () => ({
+    data: { "creds.json": { registered: true }, "__proto__.json": {} },
+  }));
+  await assert.rejects(services.fetchInitialSession("x\ny"), /identifier/);
+  assert.equal(req.mock.callCount(), 0);
+  await assert.rejects(services.fetchInitialSession("fixture"), /Invalid session key/);
 });
