@@ -1,32 +1,6 @@
-<p align="center">
-  <a href="https://raganork.site">
-    <img src="https://github.com/user-attachments/assets/cc7d2468-44c7-4a61-b3de-6410d74ded0d" alt="Raganork-MD preview" width="854">
-  </a>
-</p>
+# Alexa MD
 
-<p align="center">
-  <a href="https://raganork.site">
-    <img src="https://i.ibb.co/QL4BQQ6/Untitled-1.png" alt="Raganork-MD" width="300">
-  </a>
-</p>
-
-<p align="center">
-  A lightweight WhatsApp bot framework with ai call assist,<br> multi-session support and extensive configuration options.
-</p>
-
-<p align="center">
-  <a href="https://github.com/souravkl11/raganork-md/stargazers"><img src="https://img.shields.io/github/stars/souravkl11/raganork-md?style=flat-square&color=2230f5" alt="Stars"></a>
-  <a href="https://github.com/souravkl11/raganork-md/forks"><img src="https://img.shields.io/github/forks/souravkl11/raganork-md?style=flat-square&color=2230f5" alt="Forks"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-2230f5?style=flat-square" alt="License: GPL-3.0"></a>
-</p>
-
-<p align="center">
-  <a href="https://raganork.site"><b>Get session</b></a> ·
-  <a href="https://raganork.site/plugins"><b>Plugins</b></a> ·
-  <a href="#configuration"><b>Configuration</b></a> ·
-  <a href="#commands"><b>Commands</b></a> ·
-  <a href="https://t.me/raganork_in"><b>Telegram</b></a>
-</p>
+A modified version of [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md) with a [readable service layer](services.md).
 
 ## Features
 
@@ -39,23 +13,7 @@
 
 ## Get started
 
-### 1. Get your session string
-
-<p align="center">
-  <a href="https://raganork.site">
-    <img src="https://i.ibb.co/fVWcycPc/get-session.png" alt="Get session" width="200">
-  </a>
-</p>
-
-### 2. Deploy and set up your bot
-
-<p align="center">
-  <a href="https://raganork.site">
-    <img src="https://i.ibb.co/fVsfPsjk/deploy-bot.png" alt="Deploy bot" width="200">
-  </a>
-</p>
-
-Or [install it yourself](#installation).
+Use [local QR or phone pairing](#session). For this version, run the checked-out code directly with `AUTO_UPDATE=false`. The current Dockerfile and updater target upstream. See [service settings and limitations](services.md) before importing existing sessions.
 
 > [!IMPORTANT]
 > If you're deploying on platforms like Render, Koyeb, Railway, or similar cloud services, you'll need a `DATABASE_URL` (PostgreSQL) for persistent storage. VPS deployments can use local file storage.
@@ -75,8 +33,8 @@ Or [install it yourself](#installation).
 
 ```bash
 npm install -g yarn pm2
-git clone --depth 1 https://github.com/souravkl11/raganork-md.git
-cd raganork-md
+git clone https://github.com/shefin-franklin/alexa-md.git
+cd alexa-md
 ```
 
 **2. Install dependencies**
@@ -112,6 +70,7 @@ Create a `config.env` file in the root directory (on hosting platforms, set the 
 ```
 # Bot Configuration
 BOT_NAME=Your Bot Name
+AUTO_UPDATE=false
 HANDLERS=.,!
 SUDO=919876543210
 
@@ -128,13 +87,13 @@ TZ=Asia/Kolkata
 Single session:
 
 ```
-SESSION=RGNK~d7a5s66
+SESSION=qr
 ```
 
 Multi-session:
 
 ```
-SESSION=RGNK~d7a5s66,RGNK~7ad8cW
+SESSION=qr:home,qr:work
 ```
 
 <details>
@@ -156,7 +115,7 @@ Start the bot with `npm start` and watch the console or logs. For `qr`, scan the
 
 The login is saved in the database, so later starts reconnect without a new code. Switching between `qr` and `pair` keeps an account that is already linked.
 
-To run several sessions, separate them with commas, e.g. `SESSION=qr,pair` or `SESSION=RGNK~d7a5s66,qr`. With more than one `pair` session, list the numbers in `PAIRING_NUMBER` in the same order, comma-separated.
+To run several sessions, separate them with commas, e.g. `SESSION=qr,pair` or `SESSION=qr:home,qr:work`. With more than one `pair` session, list the numbers in `PAIRING_NUMBER` in the same order, comma-separated.
 
 To be able to change a terminal login later, give it a name: `qr:main` or `pair:work` (a-z, 0-9, `_`, `-`). The login is saved under that name:
 
@@ -370,7 +329,7 @@ raganork-md/
 │   ├── config/       # Typed settings: schema, store, derived values
 │   ├── services/     # Updater and the Render API client
 │   ├── constructors/ # Message objects handed to plugins
-│   └── private.js    # Private service layer (obfuscated on deploy)
+│   └── private.js    # Readable service adapters (see services.md)
 ├── external-plugins/ # Optional plugins to `.install`
 ├── config.js         # Settings object plugins read (config.X)
 ├── main.js           # Module() and commands, for plugins
@@ -402,7 +361,7 @@ Copyright (C) 2021-2026 Sourav K. Licensed under the GNU GPL v3 (see [LICENSE](L
 
 Forks are welcome. If you publish one, keep the [NOTICE](NOTICE) file, credit Raganork-MD with a link to this repo in your README, and use your own name and logo. Nothing has to be shown inside the bot: what your bot says stays fully yours.
 
-### Official sources
+### Upstream sources
 
 - Code: [github.com/souravkl11/raganork-md](https://github.com/souravkl11/raganork-md)
 - Sessions: [raganork.site](https://raganork.site)
@@ -411,4 +370,4 @@ Any other repository or session site is unofficial. A session site can read ever
 
 ---
 
-**Note:** `core/private.js` is obfuscated because it contains the maintainer's private backend endpoints and keys. Everything else is regular source.
+See [services.md](services.md) for the custom session import protocol.

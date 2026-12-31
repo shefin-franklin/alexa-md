@@ -7,7 +7,6 @@ const ffmpeg = require("fluent-ffmpeg");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { spawn } = require("child_process");
 // jimp is heavy: required inside the functions that use it
 const webp = require("node-webpmux");
 const { getBuffer } = require("./misc");
@@ -398,67 +397,6 @@ async function stagingDir(kind, key) {
   return dir;
 }
 
-function compositeFrame(canvas, width, rgba, fr) {
-  const x0 = fr.x * 2, y0 = fr.y * 2;
-  for (let y = 0; y < fr.height; y++) {
-    for (let x = 0; x < fr.width; x++) {
-      const s = (y * fr.width + x) * 4, d = ((y0 + y) * width + x0 + x) * 4;
-      const a = rgba[s + 3];
-      if (!fr.blend || a === 255) {
-        canvas[d] = rgba[s]; canvas[d + 1] = rgba[s + 1]; canvas[d + 2] = rgba[s + 2]; canvas[d + 3] = a;
-      } else if (a) {
-        const k = a / 255;
-        for (let c = 0; c < 3; c++) canvas[d + c] = rgba[s + c] * k + canvas[d + c] * (1 - k);
-        canvas[d + 3] = a + canvas[d + 3] * (1 - k);
-      }
-    }
-  }
-}
-
-function clearRect(canvas, width, fr) {
-  const x0 = fr.x * 2, y0 = fr.y * 2;
-  for (let y = 0; y < fr.height; y++) canvas.fill(0, ((y0 + y) * width + x0) * 4, ((y0 + y) * width + x0 + fr.width) * 4);
-}
-
-function webpFrameRate(frames) {
-  const avg = frames.reduce((sum, f) => sum + (f.delay || 100), 0) / frames.length;
-  return Math.min(30, Math.max(1, Math.round(1000 / avg)));
-}
-
-async function webpToMp4Local(inputPath, outputPath) {
-  await webp.Image.initLib();
-  const img = new webp.Image();
-  await img.load(inputPath);
-  if (!img.hasAnim) throw new Error("not an animated webp");
-  const { width, height, frames } = img;
-  const fps = webpFrameRate(frames);
-  const canvas = Buffer.alloc(width * height * 4);
-  const proc = spawn(process.env.FFMPEG_PATH || "ffmpeg", [
-    "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "pipe:0",
-    "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-preset", "veryfast", "-threads", "1",
-    "-pix_fmt", "yuv420p", "-movflags", "+faststart", outputPath,
-  ], { stdio: ["pipe", "ignore", "pipe"] });
-  let stderr = "";
-  proc.stderr.on("data", (d) => (stderr = (stderr + d).slice(-500)));
-  const exited = new Promise((resolve, reject) => {
-    proc.on("error", reject);
-    proc.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}: ${stderr}`))));
-  });
-  const write = (buf) => new Promise((resolve, reject) => proc.stdin.write(buf, (err) => (err ? reject(err) : resolve())));
-  try {
-    for (let i = 0; i < frames.length; i++) {
-      const fr = frames[i];
-      compositeFrame(canvas, width, await img.getFrameData(i), fr);
-      const repeat = Math.max(1, Math.round(((fr.delay || 100) * fps) / 1000));
-      for (let r = 0; r < repeat; r++) await write(canvas);
-      if (fr.dispose) clearRect(canvas, width, fr);
-    }
-  } finally {
-    proc.stdin.end();
-  }
-  await exited;
-}
-
 async function webp2mp4(inputPath, outputPath, options = {}) {
   if (!inputPath || !outputPath) {
     throw new Error("Input path and output path are required.");
@@ -469,16 +407,6 @@ async function webp2mp4(inputPath, outputPath, options = {}) {
   const outputDir = path.dirname(outputPath);
   if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 
-  try {
-    return await webpToMp4Local(inputPath, outputPath).then(() => true);
-  } catch (err) {
-    console.error("local webp to mp4 failed, using api:", err.message);
-  }
-  if (!options.framerate) {
-    const img = new webp.Image();
-    await img.load(inputPath);
-    if (img.hasAnim) options = { ...options, framerate: webpFrameRate(img.frames) };
-  }
   const mp4 = await require("../../core/private").webpToMp4(inputPath, options);
   await fs.promises.writeFile(outputPath, mp4);
   return true;
