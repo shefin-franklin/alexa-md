@@ -14,7 +14,7 @@ beforeEach(t => {
   const env = process.env;
   process.env = { ...env };
   for (const key of Object.keys(env)) {
-    if (/^(SESSION_IMPORT_|ANNOUNCEMENT_|MEDIA_API_|SPEECH_|GEMINI_|ACR_)/.test(key)) delete process.env[key];
+    if (/^(SESSION_IMPORT_|ANNOUNCEMENT_|INSTAGRAM_PREVIEWS|TIKTOK_RESOLVER|MEDIA_API_|SPEECH_|GEMINI_|ACR_)/.test(key)) delete process.env[key];
   }
   t.after(() => { process.env = env; });
 });
@@ -244,4 +244,110 @@ test("SQLite imports a synthetic backend session but local QR skips retrieval", 
   assert.equal(request.mock.callCount(), 1);
   assert.equal((await WhatsappSession.findByPk("fixture")).storageVersion, 3);
   assert.equal(await WhatsappSessionKey.count({ where: { sessionId: "fixture" } }), 1);
+});
+
+test("concurrent imports share only the pending read and isolate returned data", async t => {
+  process.env.SESSION_IMPORT_URL = "https://test.example.test/import";
+  const request = t.mock.method(axios, "request", async ({ data }) => ({
+    data: { "creds.json": { label: data.sessionId } },
+  }));
+  const load = services.fetchInitialSession;
+  const [a, b, c] = await Promise.all([load("one"), load("one"), load("two")]);
+  assert.equal(request.mock.callCount(), 2);
+  a["creds.json"].label = "modified";
+  assert.equal(b["creds.json"].label, "one");
+  assert.equal(c["creds.json"].label, "two");
+  await load("one");
+  assert.equal(request.mock.callCount(), 3);
+});
+
+test("a second auth flush waits and commits the newest credentials after the first", async t => {
+  process.env.SQLITE_PATH = process.env.DATABASE_URL = ":memory:";
+  const { CustomAuthState } = require("../core/auth");
+  const { initializeDatabase, WhatsappSession } = require("../core/database");
+  await initializeDatabase();
+  const state = new CustomAuthState("sequential");
+  const first = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const upsert = WhatsappSession.upsert.bind(WhatsappSession);
+  const writes = t.mock.method(WhatsappSession, "upsert", async (...args) => {
+    first.resolve();
+    await release.promise;
+    return upsert(...args);
+  });
+  await state.saveCredentials({ count: 1 });
+  const a = state.saveSession();
+  await first.promise;
+  await state.saveCredentials({ count: 2 });
+  const b = state.saveSession();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(writes.mock.callCount(), 1);
+  release.resolve();
+  await Promise.all([a, b]);
+  assert.equal(writes.mock.callCount(), 2);
+  assert.equal(JSON.parse((await WhatsappSession.findByPk("sequential")).creds).count, 2);
+});
+
+test("Facebook short links follow only platform redirects and decode embedded HD metadata", async t => {
+  const req = t.mock.method(axios, "request", async ({ url, maxRedirects }) => {
+    assert.equal(maxRedirects, 0);
+    if (url.includes("fb.watch")) return { status: 302, headers: { location: "https://www.facebook.com/watch/1" } };
+    return { status: 200, data: String.raw`<script>{"playable_url":"https://fbcdn.net/sd","playable_url_quality_hd":"https:\/\/v.fbcdn.net\/hd?x=1\u0026y=2"}</script>` };
+  });
+  assert.deepEqual(await services.facebook("https://fb.watch/a"), { url: "https://v.fbcdn.net/hd?x=1&y=2" });
+  req.mock.mockImplementation(async () => ({ status: 302, headers: { location: "https://facebook.com.example.test/" } }));
+  await assert.rejects(services.facebook("https://fb.watch/b"), /Unsupported/);
+  assert.equal(req.mock.callCount(), 3);
+  req.mock.mockImplementation(async () => ({ status: 301, headers: { location: "/loop" } }));
+  await assert.rejects(services.facebook("https://fb.watch/a"), /Too many/);
+  assert.equal(req.mock.callCount(), 8);
+});
+
+test("Instagram handles player tags and explicitly enabled post thumbnails", async t => {
+  const req = t.mock.method(axios, "request", async () => ({
+    data: '<meta name="twitter:player:stream" content="https://cdninstagram.com/reel.mp4">',
+  }));
+  assert.deepEqual(await services.instagram("https://instagram.com/reel/foo"), ["https://cdninstagram.com/reel.mp4"]);
+  req.mock.mockImplementation(async ({url}) => url.includes("oembed")
+    ? { data: { thumbnail_url: "https://cdninstagram.com/post.jpg" } } : { data: "<html></html>" });
+  await assert.rejects(services.instagram("https://instagram.com/p/post"), /No public/);
+  process.env.INSTAGRAM_PREVIEWS = "true";
+  assert.deepEqual(await services.instagram("https://instagram.com/p/post"), ["https://cdninstagram.com/post.jpg"]);
+  await assert.rejects(services.instagram("https://instagram.com/reel/post"), /No public/);
+});
+
+test("TikTok third-party fallback requires opt-in and validates returned URLs", async t => {
+  const req = t.mock.method(axios, "request", async ({url}) => url.includes("tikwm.com")
+    ? { data: { data: { hdplay: "https://invalid.test/video", play: "https://v.tiktokcdn.com/clip.mp4" } } }
+    : { data: "<html></html>" });
+  const link = "https://vm.tiktok.com/clip";
+  await assert.rejects(services.tiktok(link), /No public/);
+  assert.equal(req.mock.callCount(), 1);
+  process.env.TIKTOK_RESOLVER = "tikwm";
+  assert.deepEqual(await services.tiktok(link), { url: "https://v.tiktokcdn.com/clip.mp4" });
+  assert.equal(req.mock.calls[2].arguments[0].params.url, link);
+  await assert.rejects(services.tiktok("https://tiktok.com.example.test/video"), /Unsupported/);
+  assert.equal(req.mock.callCount(), 3);
+});
+
+test("documented entry point lists the actual services and shares their implementation", () => {
+  assert.equal(require("../core/private.doc"), services);
+  const output = execFileSync(process.execPath, [require.resolve("../core/private.doc")], { encoding: "utf8" });
+  const names = [...output.matchAll(/^(\w+)\(/gm)].map(match => match[1]);
+  assert.deepEqual(names.sort(), Object.keys(services).sort());
+});
+
+test("failed scheduled saves retain dirty credentials for the next queued retry", async t => {
+  process.env.SQLITE_PATH = process.env.DATABASE_URL = ":memory:";
+  const { CustomAuthState } = require("../core/auth");
+  const { initializeDatabase, WhatsappSession } = require("../core/database");
+  await initializeDatabase();
+  const state = new CustomAuthState("retry");
+  t.mock.method(WhatsappSession, "upsert", async () => { throw new Error("test failure"); }, { times: 1 });
+  await state.saveCredentials({ counter: 7 });
+  const first = state.saveSession();
+  const retry = state.saveSession();
+  await assert.rejects(first, /test failure/);
+  await retry;
+  assert.equal(JSON.parse((await WhatsappSession.findByPk("retry")).creds).counter, 7);
 });

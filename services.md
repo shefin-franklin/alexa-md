@@ -29,6 +29,12 @@ Set these values only for features you use. Service URLs must use HTTPS. Keep al
 | Social media | Optional `MEDIA_API_URL` and `MEDIA_API_TOKEN` for a trusted custom resolver. With no resolver, the bot reads public page metadata and uses its existing image search helper for Pinterest. Some sites omit media, restrict access or require redirects. |
 | WebP conversion | Local node-webpmux and FFmpeg with H.264 support. Optional `FFMPEG_PATH`. No upload. |
 
+## Service reference
+
+Run `node core/private.doc.js` to list all 18 functions, or `node core/private.doc.js fetchInitialSession` for one entry. Both import paths expose the same CommonJS module.
+
+The [X-Asena public source](https://github.com/Neeraj-x0/X-Asena/tree/9a4fa22c632326a33ceb15a5a9aa7fa48d6bc377) by Neeraj was used as a feature reference for link fallbacks and ordered saves. Alexa MD runs its own implementation and has no X-Asena runtime dependency.
+
 ## Call contracts
 
 The protocols below are new conventions for operator-provided services. No hosted backend is bundled.
@@ -36,6 +42,8 @@ The protocols below are new conventions for operator-provided services. No hoste
 ### Initial login
 
 For an entry such as `SESSION=IMPORT~example`, the existing parser passes the portion after the tilde to `fetchInitialSession`. If local credentials are unavailable, it POSTs JSON `{"sessionId":"example"}` to the exact import URL. An optional token is sent as Bearer authorization. The response must be a JSON file map with a nonempty `creds.json` and any companion key files. Each value is a JSON object or a serialized JSON object. The existing authentication code performs migration to database storage. Original upstream IDs alone cannot bootstrap a new installation.
+
+Concurrent calls for one ID share only the pending import. The database layer serializes overlapping saves per session and retries dirty records on the next save after a failure. Authentication still uses the existing version 3 database format. Base64 preserves binary fields and provides no encryption. Keep database files and backups private.
 
 ### Announcement stream
 
@@ -69,7 +77,14 @@ The manager deduplicates and delivers the notices. Calling `refresh()` adapts to
 | pinterestSearch | query, limit | Object with status and result (array of URLs) |
 | spotifyTrack | url | Metadata with title, artist and optional thumbnail |
 
-The built-in HTML readers can only return media present in public Open Graph tags. They do not authenticate, follow redirects, enumerate private content or guarantee complete albums. Titles, artist names and profile fields are estimates from page metadata. The direct media service contract is inferred from consumers. Third-party plugins relying on undocumented behavior may need adaptation.
+Built-in readers check public Open Graph tags, player tags and Facebook video metadata. They allow up to four HTTPS redirects within the selected platform's domain list. They do not sign in, enumerate private content or guarantee complete albums. An optional custom media resolver takes precedence over the built-in readers.
+
+Two additional fallbacks are disabled by default.
+
+- `INSTAGRAM_PREVIEWS=true` permits an Instagram oEmbed thumbnail for public /p/ posts when normal metadata is unavailable. A preview is only a still image.
+- `TIKTOK_RESOLVER=tikwm` permits sending the public TikTok link to TikWM if the built-in lookup fails. Links from the response must use an allowed HTTPS media host.
+
+Titles, artist names and profile fields are estimates from page metadata. The direct media service contract is inferred from consumers. Third-party plugins relying on undocumented behavior may need adaptation.
 
 ## Tests
 

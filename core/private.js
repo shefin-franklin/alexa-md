@@ -25,14 +25,14 @@ function endpoint(value, name) {
 }
 
 // Do not propagate request objects, URLs, credentials or provider error bodies to chat logs.
-async function request(url, options = {}) {
+async function request(url, options = {}, includeHeaders = false) {
   try {
     const response = await axios.request({
       url: String(url), timeout: 20000, signal: AbortSignal.timeout(30000),
       maxContentLength: 8 * 1024 * 1024, maxRedirects: 0,
       ...options,
     });
-    return response.data;
+    return includeHeaders ? response : response.data;
   } catch (error) {
     const status = error.response?.status;
     throw new Error(status ? `Service returned HTTP ${status}` : "Service request failed");
@@ -43,8 +43,20 @@ const bearer = (token) => token ? { Authorization: `Bearer ${token}` } : {};
 
 // Called only on initial import, after the local database lookup. Never send
 // a session identifier to the social-media service or to a default host.
+const pendingImports = new Map();
+
 async function fetchInitialSession(sessionId) {
-  if (!sessionId) throw new Error("Missing session identifier");
+  if (typeof sessionId !== "string" || !sessionId.trim()) throw new Error("Missing session identifier");
+  // Share one backend read during concurrent startup. Do not retain credentials
+  // or a failed promise after the request finishes.
+  if (!pendingImports.has(sessionId)) {
+    const pending = importSessionFiles(sessionId).finally(() => pendingImports.delete(sessionId));
+    pendingImports.set(sessionId, pending);
+  }
+  return structuredClone(await pendingImports.get(sessionId));
+}
+
+async function importSessionFiles(sessionId) {
   const url = endpoint(process.env.SESSION_IMPORT_URL, "SESSION_IMPORT_URL");
   const files = await request(url, {
     method: "POST", data: { sessionId }, headers: bearer(process.env.SESSION_IMPORT_TOKEN),
@@ -352,36 +364,101 @@ function pageUrl(value, domains) {
   return url;
 }
 
-// Only public page metadata is used by the built-in resolvers. Do not follow
-// arbitrary redirects, sign in, or turn a media command into a general URL fetch.
-async function metadata(url) {
-  const html = await request(url, { responseType: "text", headers: { Accept: "text/html" } });
-  const $ = require("cheerio").load(html);
-  return (key) => $(`meta[property="og:${key}"],meta[name="og:${key}"]`).first().attr("content");
+// Read public metadata only. Every redirect must stay on the same platform.
+// Resolver and session API requests use the stricter no-redirect request default.
+async function metadata(value, domains) {
+  let page = pageUrl(value, domains);
+  const signal = AbortSignal.timeout(20000);
+  for (let hop = 0; hop <= 4; hop++) {
+    const response = await request(page, {
+      responseType: "text", headers: { Accept: "text/html" }, signal,
+      validateStatus: status => (status >= 200 && status < 300) || [301, 302, 303, 307, 308].includes(status),
+    }, true);
+    if (response.status >= 300) {
+      if (!response.headers.location) throw new Error("Missing redirect destination");
+      page = pageUrl(new URL(response.headers.location, page), domains);
+      continue;
+    }
+
+    const html = response.data;
+    const $ = require("cheerio").load(html);
+    return (key) => {
+      if (key === "playable_url_quality_hd" || key === "playable_url") {
+        // Facebook sometimes embeds the public CDN URL as a JSON string.
+        const field = new RegExp('"' + key + '"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")');
+        const match = field.exec(html);
+        if (match) return JSON.parse(match[1]);
+      }
+      const tag = key.startsWith("twitter:") ? key : "og:" + key;
+      return $(`meta[property="${tag}"],meta[name="${tag}"]`).first().attr("content");
+    };
+  }
+  throw new Error("Too many media redirects");
+}
+
+function publicMedia(value, domains) {
+  if (!value) return null;
+  try { return pageUrl(value, domains).href; }
+  catch { return null; }
 }
 
 async function social(operation, url, sites, cdns, types) {
   if (process.env.MEDIA_API_URL) return apiCall(operation, { url });
-  const meta = await metadata(pageUrl(url, sites));
+  const meta = await metadata(url, sites);
   for (const type of types) {
-    const link = meta(type);
-    if (link) return { url: pageUrl(link, cdns).href };
+    const link = publicMedia(meta(type), cdns);
+    if (link) return { url: link };
   }
   throw new Error(`No public ${operation} media. Configure MEDIA_API_URL for a custom resolver.`);
 }
 
 const instagramHosts = ["instagram.com", "instagr.am"];
 const instagramCdn = ["cdninstagram.com", "fbcdn.net"];
-const videoFields = ["video:secure_url", "video:url", "video"];
+const videoFields = ["video:secure_url", "video:url", "video", "twitter:player:stream"];
+
 async function instagram(url) {
   if (process.env.MEDIA_API_URL) return apiCall("instagram", { url });
-  const media = await social("instagram", url, instagramHosts, instagramCdn, [...videoFields, "image"]);
-  return [media.url];
+  const page = pageUrl(url, instagramHosts);
+  try {
+    return [(await social("instagram", page, instagramHosts, instagramCdn, [...videoFields, "image"])).url];
+  } catch (error) {
+    // opt-in previews are never passed off as full reels or stories
+    if (process.env.INSTAGRAM_PREVIEWS !== "true" || !page.pathname.startsWith("/p/")) throw error;
+    const preview = await request("https://www.instagram.com/api/v1/oembed", {
+      params: { url: page.href }, timeout: 10000,
+    });
+    const link = publicMedia(preview?.thumbnail_url, instagramCdn);
+    if (!link) throw error;
+    return [link];
+  }
 }
+
 const instagramAudio = (url) => social("instagramAudio", url, instagramHosts, instagramCdn,
   ["audio:secure_url", "audio:url", "audio"]);
-const facebook = (url) => social("facebook", url, ["facebook.com", "fb.watch"], ["fbcdn.net"], videoFields);
-const tiktok = (url) => social("tiktok", url, ["tiktok.com"], ["tiktokcdn.com", "tiktokv.com"], videoFields);
+const facebook = (url) => social("facebook", url, ["facebook.com", "fb.watch"], ["fbcdn.net"],
+  ["playable_url_quality_hd", "playable_url", ...videoFields]);
+
+async function tiktok(url) {
+  if (process.env.MEDIA_API_URL) return apiCall("tiktok", { url });
+  const hosts = ["tiktok.com"];
+  const cdns = ["tiktokcdn.com", "tiktokv.com"];
+  const page = pageUrl(url, hosts);
+  try {
+    return await social("tiktok", page, hosts, cdns, videoFields);
+  } catch (error) {
+    // Never send a user's link to a third party without explicit configuration.
+    if (process.env.TIKTOK_RESOLVER !== "tikwm") throw error;
+    const result = await request("https://www.tikwm.com/api/", {
+      params: { url: page.href, hd: 1 },
+    });
+    const data = result?.data;
+    for (const value of [data?.hdplay, data?.play, data?.wmplay]) {
+      const link = publicMedia(value, [...cdns, "tikwm.com"]);
+      if (link) return { url: link };
+    }
+    throw error;
+  }
+}
 
 async function instagramStory(user) {
   if (process.env.MEDIA_API_URL) return apiCall("instagramStory", { user });
@@ -392,7 +469,7 @@ async function igStalk(username) {
   const name = decodeURIComponent(username).replace(/^@/, "");
   if (process.env.MEDIA_API_URL) return apiCall("igStalk", { username: name });
   if (!/^[a-z0-9_.]{1,30}$/i.test(name)) throw new Error("Invalid username");
-  const meta = await metadata(`https://www.instagram.com/${name}/`);
+  const meta = await metadata(`https://www.instagram.com/${name}/`, instagramHosts);
   const description = meta("description") || "";
   const counts = description.match(/^([\d.,KM]+) Followers, ([\d.,KM]+) Following, ([\d.,KM]+) Posts/i);
   if (!counts || !meta("image")) throw new Error("Profile metadata unavailable");
@@ -429,7 +506,7 @@ async function spotifyTrack(url) {
   if (!/^\/(?:intl-[a-z]+\/)?track\/[a-zA-Z0-9]+\/?$/.test(page.pathname)) {
     throw new Error("Expected a Spotify track URL");
   }
-  const meta = await metadata(page);
+  const meta = await metadata(page, ["open.spotify.com"]);
   const artist = meta("description")?.split(/ · | • /)[0];
   if (!meta("title") || !artist) throw new Error("Track metadata unavailable");
   return { title: meta("title"), artist, thumbnail: meta("image") };

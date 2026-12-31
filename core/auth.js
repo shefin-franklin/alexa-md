@@ -105,7 +105,16 @@ function hasPendingWrites(entry) {
   return entry.credsDirty || entry.dirtyKeys.size > 0 || entry.deletedKeys.size > 0;
 }
 
-async function flushSession(sessionId, entry) {
+// Manual saves and the periodic flush may overlap. Take each snapshot only
+// once the previous write has settled, including dirty flags restored on error.
+function flushSession(sessionId, entry) {
+  const previous = entry.pendingFlush ?? Promise.resolve();
+  const next = previous.then(() => writePendingSession(sessionId, entry));
+  entry.pendingFlush = next.catch(() => {});
+  return next;
+}
+
+async function writePendingSession(sessionId, entry) {
   if (!hasPendingWrites(entry)) return;
 
   // snapshot and reset so writes during the flush aren't lost
@@ -706,7 +715,9 @@ class CustomAuthState {
 
   static async deleteSessionById(sessionId) {
     try {
+      const pending = sessionStore.get(sessionId)?.pendingFlush;
       sessionStore.delete(sessionId);
+      await pending;
       const count = await WhatsappSession.destroy({ where: { sessionId } });
       await WhatsappSessionKey.destroy({ where: { sessionId } });
       if (count > 0) {
