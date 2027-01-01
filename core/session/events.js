@@ -23,7 +23,7 @@ const STALE_EDIT_SECONDS = 5 * 60;
 
 async function findOriginal(bot, key) {
   const original =
-    bot.messageCache.get(`${key.remoteJid}_${key.id}`) || (await getFullMessage(key.id)).messageData;
+    bot.messageCache.get(`${key.remoteJid}_${key.id}`) || (await getFullMessage(key.id))?.messageData;
   return original?.message && sameSender(original.key, key) ? original : null;
 }
 
@@ -41,6 +41,7 @@ function wireEvents(bot) {
         `Credentials updated by Baileys.`,
       );
       await bot.authState.saveCredentials(newCreds);
+      await bot.authState.saveSession();
     } catch (error) {
       logger.error(
         { session: bot.sessionId, err: error },
@@ -55,8 +56,10 @@ function wireEvents(bot) {
   );
 
   bot._on("call", (callUpdate) => handleCall(bot, callUpdate));
-  callsFor(bot).attach(bot.sock);
-  wireVoicemail(bot);
+  if (require("../features").callMedia) {
+    callsFor(bot).attach(bot.sock);
+    wireVoicemail(bot);
+  }
 
   bot._on("group-participants.update", async (update) => {
     // before the handlers: a welcome sent with the old list can't be read by the new member
@@ -110,7 +113,7 @@ function wireEvents(bot) {
       for (const m of upsert.messages) {
         try {
           if (isSecretEnvelope(m)) continue;
-          await handler({ messages: [m], type: upsert.type }, bot.sock, this);
+          await handler({ messages: [m], type: upsert.type }, bot.sock);
         } catch (e) {
           logger.error(
             { session: bot.sessionId, err: e },
@@ -138,18 +141,16 @@ function wireEvents(bot) {
           if (Number.isFinite(editedAt) && editedAt > 0 && Date.now() / 1000 - editedAt > STALE_EDIT_SECONDS) continue;
           const edited = update.update.message.editedMessage.message;
           const original = await findOriginal(bot, update.key);
-          if (original && isPreviewEdit(original.message, edited)) continue;
+          if (!original || !edited || isPreviewEdit(original.message, edited)) continue;
           const newMessageObject = {
             key: update.key,
-            message: original ? mergeEdit(original.message, edited) : edited,
-            messageTimestamp: original?.messageTimestamp ?? update.update.messageTimestamp,
-            pushName: original?.pushName,
+            message: mergeEdit(original.message, edited),
+            messageTimestamp: original.messageTimestamp ?? update.update.messageTimestamp,
+            pushName: original.pushName,
           };
-          if (original) {
-            updateStoredMessage({ ...original, message: newMessageObject.message }).catch((err) =>
-              logger.warn({ session: bot.sessionId, key: update.key, err }, `Failed to store an edit`),
-            );
-          }
+          updateStoredMessage({ ...original, message: newMessageObject.message }).catch((err) =>
+            logger.warn({ session: bot.sessionId, key: update.key, err }, `Failed to store an edit`),
+          );
           bot.sock?.ev.emit("messages.upsert", {
             messages: [newMessageObject],
             type: "notify",

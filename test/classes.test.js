@@ -117,6 +117,11 @@ test("paused private services keep an inert announcement feed", async () => {
 test("default plugin load keeps ordinary commands and skips paused commands", async () => {
   await require("../core/plugins/loader").loadAll();
   const names = commands.map(c => commandName(c));
+  assert.ok(names.includes("callreject"));
+  if (!require("../core/features").callMedia) {
+    assert.ok(!names.includes("call") && !names.includes("voicemail"));
+    assert.equal(await require("../core/calls/media").available(), false);
+  }
   for (const name of ["ping", "stickcmd", "menu"]) assert.ok(names.includes(name), name);
   for (const name of ["services", "speak", "tts", "vv", "setimage", "pp", "gpp", "ytmp3", "find"]) {
     assert.ok(!names.includes(name), name);

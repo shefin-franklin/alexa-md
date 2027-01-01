@@ -195,7 +195,11 @@ class WhatsAppBot {
   }
 
   _on(event, listener) {
-    this.sock.ev.on(event, (...args) => this.inSession(() => listener(...args)));
+    const socket = this.sock;
+    socket.ev.on(event, (...args) => {
+      if (this.sock !== socket) return;
+      return this.inSession(() => listener(...args));
+    });
   }
 
   setupEventHandlers() {

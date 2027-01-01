@@ -28,15 +28,12 @@ function isNumeric(n) {
   return !isNaN(parseFloat(n)) && isFinite(n);
 }
 
-const userOf = (jid) => jid?.split("@")[0].split(":")[0];
+const { isGroupAdmin } = require("../../core/identity");
 
 async function isAdmin(message, user = null) {
   const own = message.client.user;
-  const wanted = (user ? [user] : [own?.lid, own?.id]).map(userOf).filter(Boolean);
-  const metadata = await message.client.groupMetadata(message.jid);
-  return metadata.participants.some(
-    (p) => p.admin !== null && [p.id, p.lid, p.phoneNumber].some((jid) => wanted.includes(userOf(jid)))
-  );
+  const users = user == null ? [own?.lid, own?.id] : [user];
+  return isGroupAdmin(message.client, message.jid, ...users);
 }
 
 async function kickMember(client, jid, user) {

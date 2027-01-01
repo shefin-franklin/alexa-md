@@ -289,7 +289,7 @@ Module(
       (await store.get()).some((data) => data.jid === jid);
     const adminJids = async () =>
       (await client.groupMetadata(jid)).participants
-        .filter((v) => v.admin !== null)
+        .filter((v) => v.admin === "admin" || v.admin === "superadmin")
         .map((x) => x.id.replace("c.us", "s.whatsapp.net"));
 
     if ((action === "promote" || action === "demote") && message.from && targets.length) {

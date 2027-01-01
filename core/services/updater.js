@@ -14,13 +14,13 @@ const renderDeploy = require("./render-api");
 const herokuDeploy = require("./heroku-api");
 const localPackageJson = require("../../package.json");
 
-const REPO_URL = "https://github.com/souravkl11/raganork-md.git";
+const semver = require("semver");
+const BRANCH = "alexa-md-readable-services";
+const REMOTE = `origin/${BRANCH}`;
+const REPO_URL = "https://github.com/shefin-franklin/alexa-md.git";
 const REMOTE_PACKAGE_URL =
-  "https://raw.githubusercontent.com/souravkl11/raganork-md/main/package.json";
+  `https://raw.githubusercontent.com/shefin-franklin/alexa-md/${BRANCH}/package.json`;
 
-// plugins/ holds installed gist plugins and hand edits; never block an update on them
-const SAFE_DIR = "plugins/";
-const GENERATED = new Set(["yarn.lock", "package-lock.json"]);
 const DEP_FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "resolutions", "overrides"];
 
 function parsePackage(raw) {
@@ -33,14 +33,7 @@ function parsePackage(raw) {
 const depsOf = (pkg) => pkg && JSON.stringify(DEP_FIELDS.map((f) => pkg[f] || null));
 
 function isNewerVersion(remote, local) {
-  const a = String(remote || "").split(".").map((n) => parseInt(n, 10) || 0);
-  const b = String(local || "").split(".").map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const x = a[i] || 0;
-    const y = b[i] || 0;
-    if (x !== y) return x > y;
-  }
-  return false;
+  return Boolean(semver.valid(remote) && semver.valid(local) && semver.gt(remote, local));
 }
 
 // a stalled fetch would hold the auto-update lock forever
@@ -125,7 +118,7 @@ function createUpdater(overrides = {}) {
 
   async function getFetchedVersion() {
     try {
-      const raw = await deps.git.show(["origin/main:package.json"]);
+      const raw = await deps.git.show([`${REMOTE}:package.json`]);
       const version = JSON.parse(String(raw)).version;
       if (version) return version;
     } catch (_) {}
@@ -133,8 +126,8 @@ function createUpdater(overrides = {}) {
   }
 
   async function fetchCommits() {
-    await deps.git.fetch();
-    return deps.git.log(["main..origin/main"]);
+    await deps.git.fetch("origin", `${BRANCH}:refs/remotes/${REMOTE}`);
+    return deps.git.log([`HEAD..${REMOTE}`]);
   }
 
   async function check() {
@@ -156,7 +149,7 @@ function createUpdater(overrides = {}) {
 
   async function dirtyFiles() {
     const status = await deps.git.status();
-    return changedPaths(status).filter((p) => !p.startsWith(SAFE_DIR) && !GENERATED.has(p));
+    return changedPaths(status);
   }
 
   // untracked files the pull would overwrite make git abort, so rename them to .bak
@@ -166,8 +159,7 @@ function createUpdater(overrides = {}) {
       .filter((f) => f.index === "?" && f.working_dir === "?")
       .map((f) => f.path.replace(/\\/g, "/").replace(/^"|"$/g, ""));
     if (!untracked.length) return [];
-    await deps.git.fetch();
-    const incoming = String(await deps.git.diff(["--name-only", "--diff-filter=A", "HEAD", "origin/main"]))
+    const incoming = String(await deps.git.diff(["--name-only", "--diff-filter=A", "HEAD", REMOTE]))
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean);
@@ -194,20 +186,19 @@ function createUpdater(overrides = {}) {
     return !a || !b || depsOf(a) !== depsOf(b);
   }
 
-  // zip uploads: local edits can't be told from the old release, so the first update overwrites them
-  let adopted = false;
+  // Only attach an archive to a release whose version is known.
   async function adoptZip() {
     if (await deps.isGitRepo()) return true;
     try {
       const git = deps.git;
       await git.raw(["init"]);
-      await git.raw(["symbolic-ref", "HEAD", "refs/heads/main"]);
+      await git.raw(["symbolic-ref", "HEAD", `refs/heads/${BRANCH}`]);
       await git.raw(["remote", "add", "origin", REPO_URL]);
-      await git.raw(["fetch", "--filter=blob:none", "origin", "main:refs/remotes/origin/main"]);
-      const touched = String(await git.raw(["log", "--format=%H", "-n", "300", "origin/main", "--", "package.json"]))
+      await git.raw(["fetch", "--filter=blob:none", "origin", `${BRANCH}:refs/remotes/${REMOTE}`]);
+      const touched = String(await git.raw(["log", "--format=%H", "-n", "300", REMOTE, "--", "package.json"]))
         .split("\n")
         .filter(Boolean);
-      let base = touched[touched.length - 1] || "origin/main";
+      let base;
       for (const hash of touched) {
         const pkg = parsePackage(await git.show([`${hash}:package.json`]).catch(() => ""));
         if (pkg?.version === deps.localVersion) {
@@ -215,9 +206,9 @@ function createUpdater(overrides = {}) {
           break;
         }
       }
+      if (!base) throw new Error("No matching Alexa MD release found");
       await git.raw(["reset", "--mixed", base]);
-      await git.raw(["branch", "--set-upstream-to=origin/main", "main"]);
-      adopted = true;
+      await git.raw(["branch", `--set-upstream-to=${REMOTE}`, BRANCH]);
       return true;
     } catch (err) {
       console.error("Could not set up git for updates:", err.message);
@@ -229,18 +220,16 @@ function createUpdater(overrides = {}) {
   // reset --hard drops local edits, so refuse unless forced
   async function applyLocal({ force = false, install = true } = {}) {
     const dirty = await dirtyFiles();
-    if (dirty.length > 0 && !force && !adopted) return { updated: false, dirty };
+    if (dirty.length > 0 && !force) return { updated: false, dirty };
+    await deps.git.fetch("origin", `${BRANCH}:refs/remotes/${REMOTE}`);
     if (!install) {
-      await deps.git.fetch();
-      if (await depsChanged("HEAD", "origin/main")) return { updated: false, dirty: [], needsInstall: true };
+      if (await depsChanged("HEAD", REMOTE)) return { updated: false, dirty: [], needsInstall: true };
     }
 
     const before = await deps.git.revparse(["HEAD"]).catch(() => null);
-    await deps.git.reset("hard", ["HEAD"]);
+    if (force && dirty.length) await deps.git.reset("hard", ["HEAD"]);
     const moved = await clearCollisions();
-    await deps.git.pull();
-
-    adopted = false;
+    await deps.git.merge(["--ff-only", REMOTE]);
 
     let installed = false;
     let installError = null;

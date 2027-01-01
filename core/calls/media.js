@@ -16,6 +16,7 @@ class MediaEngine extends EventEmitter {
   }
 
   async available() {
+    if (!require("../features").callMedia) return false;
     try {
       await this.ensure();
       return true;

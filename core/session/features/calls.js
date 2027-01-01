@@ -11,10 +11,10 @@ const callerNumbers = (from, callerPn) =>
 
 function isAllowedCaller(from, callerPn) {
   const allowedCallers = config.ALLOWED_CALLS
-    ? config.ALLOWED_CALLS.split(",").map((num) => num.trim()).filter(Boolean)
+    ? config.ALLOWED_CALLS.split(",").map((num) => num.trim().replace(/^\+/, "")).filter(Boolean)
     : [];
   const numbers = callerNumbers(from, callerPn);
-  return allowedCallers.some((allowed) => numbers.some((num) => num.includes(allowed)));
+  return allowedCallers.some((allowed) => numbers.includes(allowed));
 }
 
 const willReject = (from, callerPn) => config.REJECT_CALLS === true && !isAllowedCaller(from, callerPn);
@@ -35,69 +35,25 @@ const voicemailTakes = (from, callerPn) =>
   config.CALL_VOICEMAIL === true && !willReject(from, callerPn) && !isVoicemailExcluded(from, callerPn);
 
 async function handleCall(bot, callUpdate) {
-  try {
-    logger.info({ session: bot.sessionId }, `Incoming call.`);
-    if (config.REJECT_CALLS === true) {
-      const _call = callUpdate[0];
-      if (_call && _call.status === "offer" && !_call.offline) {
-        const callerNumber = callerNumbers(_call.from, _call.callerPn)[0] || "";
-
-        if (!isAllowedCaller(_call.from, _call.callerPn)) {
-          await bot.sock.rejectCall(_call.id, _call.from).catch((rejectError) => {
-            logger.warn(
-              { session: bot.sessionId, callId: _call.id, err: rejectError?.message },
-              `Failed to reject call`,
-            );
-          });
-          logger.info(
-            {
-              session: bot.sessionId,
-              callId: _call.id,
-              caller: callerNumber,
-            },
-            `Call rejected from non-allowed caller`,
-          );
-
-          if (
-            config.CALL_REJECT_MESSAGE &&
-            config.CALL_REJECT_MESSAGE.trim()
-          ) {
-            try {
-              await bot.sock.sendMessage(_call.from, {
-                text: config.CALL_REJECT_MESSAGE,
-              });
-              logger.info(
-                { session: bot.sessionId, caller: callerNumber },
-                `Sent call rejection message`,
-              );
-            } catch (msgError) {
-              logger.error(
-                {
-                  session: bot.sessionId,
-                  caller: callerNumber,
-                  err: msgError,
-                },
-                `Failed to send call rejection message`,
-              );
-            }
-          }
-        } else {
-          logger.info(
-            {
-              session: bot.sessionId,
-              callId: _call.id,
-              caller: callerNumber,
-            },
-            `Call allowed from whitelisted caller`,
-          );
-        }
+  if (config.REJECT_CALLS !== true) return;
+  const socket = bot.sock;
+  for (const call of callUpdate || []) {
+    if (call?.status !== "offer" || call.offline || !call.id || !call.from) continue;
+    if (isAllowedCaller(call.from, call.callerPn)) continue;
+    try {
+      await socket.rejectCall(call.id, call.from);
+    } catch (error) {
+      logger.warn({ session: bot.sessionId, err: error.message }, "Failed to reject call");
+      continue;
+    }
+    const text = config.CALL_REJECT_MESSAGE?.trim();
+    if (text) {
+      try {
+        await socket.sendMessage(call.from, { text });
+      } catch (error) {
+        logger.warn({ session: bot.sessionId, err: error.message }, "Failed to send rejection message");
       }
     }
-  } catch (error) {
-    logger.error(
-      { session: bot.sessionId, err: error },
-      `Error handling call`,
-    );
   }
 }
 

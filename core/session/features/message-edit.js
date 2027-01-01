@@ -20,8 +20,11 @@ const isSecretEnvelope = (msg) => Boolean(unwrap(msg?.message)?.secretEncryptedM
 // an edit can name any message id, so the original must be from the same person
 function sameSender(a, b) {
   if (Boolean(a?.fromMe) !== Boolean(b?.fromMe)) return false;
-  const ids = [b?.participant, b?.participantAlt].filter(Boolean);
-  if (!a?.participant || !ids.length) return true;
+  if (!a?.remoteJid || a.remoteJid !== b?.remoteJid) return false;
+  const ids = [b.participant, b.participantAlt].filter(Boolean);
+  if (!ids.length && !a.participant && !a.participantAlt) {
+    return Boolean(a.fromMe) || !a.remoteJid.endsWith("@g.us");
+  }
   return ids.includes(a.participant) || ids.includes(a.participantAlt);
 }
 

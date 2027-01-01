@@ -11,7 +11,7 @@ const { fetchInitialSession } = require("./private");
 let WAProto;
 let initAuthCreds;
 const { loadBaileys } = require("./helpers");
-loadBaileys()
+const authReady = loadBaileys()
   .then((baileys) => {
     ({ WAProto, initAuthCreds } = baileys);
   })
@@ -70,6 +70,8 @@ const deserialize = (text) =>
   JSON.parse(typeof text === "string" ? text : JSON.stringify(text), bufferReviver);
 
 function copyValue(value) {
+  if (Buffer.isBuffer(value)) return Buffer.from(value);
+  if (value instanceof Uint8Array) return new Uint8Array(value);
   if (Array.isArray(value)) return value.map(copyValue);
   if (!value || typeof value !== "object" || ArrayBuffer.isView(value)) return value;
   const out = {};
@@ -189,87 +191,6 @@ function initPeriodicFlush() {
 
 initPeriodicFlush();
 
-function createTransactionalKeyStore(baseStore, logger) {
-  let inTransaction = false;
-  let transactionCache = {};
-  let transactionMutations = {};
-
-  const prefetch = async (type, ids) => {
-    if (!inTransaction) {
-      throw new Error("Cannot prefetch without transaction");
-    }
-
-    const cached = transactionCache[type];
-    const uncachedIds = cached ? ids.filter((id) => !(id in cached)) : ids;
-
-    if (uncachedIds.length) {
-      const keys = await baseStore.get(type, uncachedIds);
-      transactionCache[type] = transactionCache[type] || {};
-      Object.assign(transactionCache[type], keys);
-    }
-  };
-
-  return {
-    get: async (type, ids) => {
-      if (inTransaction) {
-        await prefetch(type, ids);
-        return ids.reduce((result, id) => {
-          const cached = transactionCache[type];
-          const value = cached?.[id];
-          if (value !== undefined) {
-            result[id] = value;
-          }
-          return result;
-        }, {});
-      }
-      return baseStore.get(type, ids);
-    },
-
-    set: (data) => {
-      if (!inTransaction) {
-        return baseStore.set(data);
-      }
-
-      logger.trace({ types: Object.keys(data) }, "caching in transaction");
-      for (const type in data) {
-        transactionCache[type] = transactionCache[type] || {};
-        Object.assign(transactionCache[type], data[type]);
-        transactionMutations[type] = transactionMutations[type] || {};
-        Object.assign(transactionMutations[type], data[type]);
-      }
-    },
-
-    isInTransaction: () => inTransaction,
-
-    prefetch: (type, ids) => {
-      logger.trace({ type, ids }, "prefetching");
-      return prefetch(type, ids);
-    },
-
-    transaction: async (handler) => {
-      if (inTransaction) {
-        await handler();
-      } else {
-        logger.debug("entering transaction");
-        inTransaction = true;
-        try {
-          await handler();
-          if (Object.keys(transactionMutations).length) {
-            logger.debug("committing transaction");
-            await baseStore.set(transactionMutations);
-          } else {
-            logger.debug("no mutations in transaction");
-          }
-        } finally {
-          inTransaction = false;
-          transactionCache = {};
-          transactionMutations = {};
-        }
-      }
-    },
-  };
-}
-
 class CustomAuthState {
   constructor(sessionId) {
     this.sessionId = sessionId;
@@ -277,31 +198,6 @@ class CustomAuthState {
       sessionStore.set(sessionId, newSessionEntry());
     }
     this.sessionData = sessionStore.get(sessionId);
-
-    const baseKeyStore = {
-      get: async (type, ids) => {
-        const result = {};
-        for (const id of ids) {
-          const key = this._getKey(type, id);
-          if (key !== undefined) result[id] = key;
-        }
-        return result;
-      },
-      set: async (data) => {
-        for (const type in data) {
-          for (const id in data[type]) {
-            const keyData = data[type][id];
-            if (keyData) this._setKey(type, id, keyData);
-            else this._deleteKey(type, id);
-          }
-        }
-      },
-    };
-
-    this.keyStore = createTransactionalKeyStore(
-      baseKeyStore,
-      logger.child({ session: sessionId }),
-    );
   }
 
   get creds() {
@@ -340,7 +236,7 @@ class CustomAuthState {
         );
       }
     }
-    this.sessionData.keys[keyName] = keyData;
+    this.sessionData.keys[keyName] = copyValue(keyData);
     this.sessionData.deletedKeys.delete(keyName);
     this.sessionData.dirtyKeys.add(keyName);
   }
@@ -533,6 +429,8 @@ class CustomAuthState {
       return;
     }
 
+    await authReady;
+    if (!WAProto || !initAuthCreds) throw new Error("Baileys authentication is unavailable");
     const stored = await this._readWithRetry(retryDelays);
     if (stored.found && !stored.legacy) {
       logger.info({ session: this.sessionId }, "Session loaded from database");
@@ -674,17 +572,39 @@ class CustomAuthState {
     this.sessionData.credsDirty = true;
   }
 
+  // Baileys 7.4 owns transaction scopes and retries. Only expose a backing
+  // store here, so independent transactions never share a staging buffer.
   getBaileysKeysInterface() {
+    const get = async (type, ids) => {
+      if (type === SECRET_TYPE) return this._getSecrets(ids);
+      const result = {};
+      for (const id of ids) {
+        const value = this._getKey(type, id);
+        if (value !== undefined) result[id] = value;
+      }
+      return result;
+    };
+    const listIds = type => this._listIds(type);
     return {
-      get: (type, ids) =>
-        type === SECRET_TYPE ? this._getSecrets(ids) : this.keyStore.get(type, ids),
+      get,
+      listIds,
+      async *list(type) {
+        for await (const id of listIds(type)) {
+          const value = (await get(type, [id]))[id];
+          if (value !== undefined) yield [id, value];
+        }
+      },
       set: async (data) => {
         const { [SECRET_TYPE]: bucket, ...rest } = data;
+        for (const [type, changes] of Object.entries(rest)) {
+          for (const [id, value] of Object.entries(changes || {})) {
+            if (value == null) this._deleteKey(type, id);
+            else this._setKey(type, id, value);
+          }
+        }
+        if (Object.keys(rest).length) await this.saveSession();
         if (bucket) this._setSecrets(bucket);
-        if (Object.keys(rest).length) await this.keyStore.set(rest);
       },
-      listIds: (type) => this._listIds(type),
-      transaction: (handler) => this.keyStore.transaction(handler),
     };
   }
 

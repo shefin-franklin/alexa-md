@@ -40,27 +40,21 @@ function applySQLiteResilience(sequelizeInstance) {
   });
 
   const originalQuery = sequelizeInstance.query.bind(sequelizeInstance);
-  const writeQueue = [];
-  let queueActive = false;
+  // SQLite can have only one writer. Chain whole managed transactions alongside
+  // standalone writes, retaining the async context of the caller for each job.
+  let tail = Promise.resolve();
+  function enqueue(task) {
+    const result = tail.then(task);
+    tail = result.catch(() => {});
+    return result;
+  }
 
-  const flushQueue = async () => {
-    if (queueActive || writeQueue.length === 0) {
-      return;
-    }
-
-    queueActive = true;
-
-    while (writeQueue.length > 0) {
-      const { task, resolve, reject } = writeQueue.shift();
-      try {
-        const result = await task();
-        resolve(result);
-      } catch (error) {
-        reject(error);
-      }
-    }
-
-    queueActive = false;
+  const transaction = sequelizeInstance.transaction.bind(sequelizeInstance);
+  sequelizeInstance.transaction = function serializedTransaction(...args) {
+    // Savepoints run inside the existing transaction. An unmanaged transaction
+    // belongs to its caller until they explicitly commit or roll it back.
+    if (args[0]?.transaction || typeof args.at(-1) !== "function") return transaction(...args);
+    return enqueue(() => transaction(...args));
   };
 
   const isWriteQuery = (sql) => {
@@ -84,33 +78,8 @@ function applySQLiteResilience(sequelizeInstance) {
       return originalQuery(sql, ...rest);
     }
 
-    return new Promise((resolve, reject) => {
-      writeQueue.push({
-        task: () => originalQuery(sql, ...rest),
-        resolve,
-        reject,
-      });
-      setImmediate(flushQueue);
-    });
+    return enqueue(() => originalQuery(sql, ...rest));
   };
-
-  if (typeof sequelizeInstance.queryRaw === "function") {
-    const originalQueryRaw = sequelizeInstance.queryRaw.bind(sequelizeInstance);
-    sequelizeInstance.queryRaw = function serializedQueryRaw(sql, ...rest) {
-      if (!isWriteQuery(sql) || rest[0]?.transaction) {
-        return originalQueryRaw(sql, ...rest);
-      }
-
-      return new Promise((resolve, reject) => {
-        writeQueue.push({
-          task: () => originalQueryRaw(sql, ...rest),
-          resolve,
-          reject,
-        });
-        setImmediate(flushQueue);
-      });
-    };
-  }
 }
 
 const SQLITE_PATH = process.env.SQLITE_PATH || "./bot.db";

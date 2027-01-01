@@ -26,11 +26,12 @@ async function loadDbConfig() {
   }
 }
 
-const { privateServices, mediaDownloads } = require("../features");
+const { privateServices, mediaDownloads, callMedia } = require("../features");
 const downloadPlugins = new Set(["autodl", "autovv", "converters", "media", "pdf", "social", "take", "youtube"]);
 
 function requirePlugin(file, { swallow }) {
   const name = path.basename(file, ".js");
+  if (!callMedia && name === "call") return;
   if (!privateServices && ["services", "social", "autodl"].includes(name)) return;
   if (!mediaDownloads && downloadPlugins.has(name)) return;
   const abs = path.resolve(file);

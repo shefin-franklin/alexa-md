@@ -58,7 +58,7 @@ function botIds(sock) {
 function isBot(jid, sock) {
   if (typeof jid !== "string" || !jid) return false;
   const { lid, pn } = botIds(sock);
-  const bare = jid.replace(/:\d+@/, "@");
+  const bare = bareJid(jid);
   return bare === lid || bare === pn;
 }
 
@@ -84,14 +84,17 @@ function adminAccessFor(jid) {
   return own ?? adminAccessGlobal();
 }
 
-const jidUser = (jid) => jid?.split("@")[0].split(":")[0];
+function bareJid(jid) {
+  return typeof jid === "string" ? jid.replace(/:\d+@/, "@").replace(/@c\.us$/, "@s.whatsapp.net") : "";
+}
 
-async function isGroupAdmin(sock, jid, user) {
-  const wanted = jidUser(user);
-  if (!wanted) return false;
+async function isGroupAdmin(sock, jid, ...users) {
+  const wanted = new Set(users.map(bareJid).filter(Boolean));
+  if (!wanted.size || !isGroup(jid)) return false;
   const metadata = await sock.groupMetadata(jid);
-  return metadata.participants.some(
-    (p) => p.admin !== null && [p.id, p.lid, p.phoneNumber].some((j) => jidUser(j) === wanted)
+  return metadata.participants.some(p =>
+    (p.admin === "admin" || p.admin === "superadmin" || p.isAdmin === true || p.isSuperAdmin === true) &&
+    [p.id, p.lid, p.phoneNumber].some(id => wanted.has(bareJid(id)))
   );
 }
 

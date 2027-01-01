@@ -1,6 +1,6 @@
-# Alexa MD SDK • 7.5.22-rc.2
+# Alexa MD SDK • 7.5.22-rc.3
 
-This CommonJS SDK uses Baileys 7.3.1. It lives inside the bot and depends on its configuration, session features and database. Import classes from `lib/classes`. The previous paths under `core/constructors` forward to the same classes.
+This CommonJS SDK uses Baileys 7.4.0. It lives inside the bot and depends on its configuration, session features and database. Import classes from `lib/classes`. The previous paths under `core/constructors` forward to the same classes.
 
 ## Following an incoming message
 
@@ -29,7 +29,7 @@ This CommonJS SDK uses Baileys 7.3.1. It lives inside the bot and depends on its
 
 Every class derived from Base exposes `api`. It uses the socket that received the message. The first read of a service creates a small object for that socket. Further messages reuse the object. A replacement socket gets new services. No listener, timer, login or network operation starts just because a plugin reads a service.
 
-The [Baileys method index](baileys.md) lists all 186 socket methods, their arguments and the corresponding PascalCase class files. The names follow Baileys 7.3.1. Existing calls through `message.client` still work.
+The [Baileys method index](baileys.md) lists all 231 socket methods, their arguments and the corresponding PascalCase class files. The names follow Baileys 7.4.0. Existing calls through `message.client` still work.
 
 ```js
 const { Module } = require("../main");
@@ -60,7 +60,7 @@ Call methods on their service object so JavaScript retains the receiver. For cod
 | presence | `await presence.watch(jid, listener)` | Subscribe to presence updates for one chat and return a local unsubscribe function. |
 | call | `call.onUpdate(listener)` | Subscribe to incoming call updates. |
 | connection | `connection.status` | Read current socket status and `connection.user` without caching account details. |
-| business | `business.updateBusinessProfile(profile)` | Spelling alias for the upstream `updateBussinesProfile` method. |
+| business | `business.updateBusinessProfile(profile)` | Native 7.4.0 method alongside the older `updateBussinesProfile` method. |
 
 Register long-lived listeners once per socket. Keep and call the returned unsubscribe function at teardown. Do not register a persistent listener on every incoming message. A message key is available as `message.data.key`. Helpers documented with a raw message argument expect the Baileys payload, usually `message.data`.
 
@@ -91,4 +91,4 @@ Both flags default to false. Set the exact value `true` in the environment befor
 
 ## Build checks
 
-Use Node 24.15 or later in the 24.x line, Yarn Classic and FFmpeg. Run `yarn install --frozen-lockfile` and `npm run build`. The build checks JavaScript syntax and runs automated tests with synthetic data. It does not link a WhatsApp account. For Docker, run `docker build -t alexa-md .` and supply settings at runtime. Keep AUTO_UPDATE=false because the inherited updater targets upstream.
+Use Node 24.15 or later in the 24.x line, Yarn Classic and FFmpeg. Run `yarn install --frozen-lockfile` and `npm run build`. The build checks JavaScript syntax and runs automated tests with synthetic data. It does not link a WhatsApp account. For Docker, run `docker build -t alexa-md .` and supply settings at runtime. Automatic updates from the Alexa MD branch are opt-in.

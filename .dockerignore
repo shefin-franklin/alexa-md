@@ -15,3 +15,5 @@
 **/.env*
 **/*.db*
 **/node_modules/
+core/calls/voicecall.rgnk
+core/calls/libmlow.generated.mjs

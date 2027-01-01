@@ -63,20 +63,19 @@ function matches(cmd, env, pattern = cmd.pattern) {
   const { msg, text, parsedText, jid } = env;
   if (cmd.on && (jid.endsWith("@newsletter") || (isStatus(jid) && !cmd.status))) return false;
   if (cmd.on && cmd.on !== "group-update" && isControlMessage(msg.message)) return false;
-  const patternOk = pattern === undefined || pattern.test(parsedText);
+  if (pattern !== undefined && (typeof parsedText !== "string" || !pattern.test(parsedText))) return false;
   const MediaType = mediaClass(cmd.on);
-  if (MediaType) return Boolean(MediaType.content(msg.message)) && patternOk;
-  return Boolean(
-      (pattern !== undefined && patternOk) ||
-      (cmd.on === "text" && text) ||
-      (cmd.on === "button" &&
-        msg.message &&
-        (msg.message.buttonsResponseMessage ||
-          msg.message.listResponseMessage ||
-          msg.message.templateButtonReplyMessage)) ||
-      (cmd.on === "message" && msg.message) ||
-      (cmd.on === "group-update" && msg.messageStubType),
-  );
+  if (MediaType) return Boolean(MediaType.content(msg.message));
+  switch (cmd.on) {
+    case undefined: return pattern !== undefined;
+    case "text": return Boolean(text);
+    case "button":
+      return Boolean(msg.message?.buttonsResponseMessage || msg.message?.listResponseMessage ||
+        msg.message?.templateButtonReplyMessage || msg.message?.interactiveResponseMessage);
+    case "message": return Boolean(msg.message);
+    case "group-update": return Boolean(msg.messageStubType);
+    default: return false;
+  }
 }
 
 const isOwnerMessage = (env) => Boolean(env.fromMe) || isOwner(env.sender, env.sock);

@@ -1,12 +1,18 @@
 # Alexa MD
 
-**7.5.22-rc.2** uses Baileys 7.3.1. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md) and [full Baileys method index](docs/baileys.md).
+**7.5.22-rc.3** uses Baileys 7.4.0. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md) and [full Baileys method index](docs/baileys.md).
 
 A modified version of [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md) with a [readable service layer](services.md).
 
+## Source and privacy
+
+This checkout contains readable bot source under the existing GPL terms and retains the upstream attribution in NOTICE. No source encryption or custom session encryption is added. Baileys handles WhatsApp transport and message encryption. Session credentials and persistent keys are stored in the database without additional application-level encryption. Protect database files, backups and environment settings. Never commit or share a working session.
+
+The [7.4.0 upgrade notes](docs/upgrade.md) cover the SDK, storage and optional call media.
+
 ## Features
 
-- Voice and video calls from the bot, AI phone calls (Gemini), and voicemail with an AI receptionist
+- Call notifications, rejection and link creation. Live media and voicemail require separate components.
 - [Service commands](services.md#chat-commands) including `.services`, `.speak voices` and `.speak {Kore} Hello`
 - Plugins can add web pages and APIs, protected by a key
 - Several numbers in one process; `.hatch` adds a bot from chat
@@ -16,7 +22,7 @@ A modified version of [Raganork-MD by Sourav K](https://github.com/souravkl11/ra
 
 ## Get started
 
-Use [local QR or phone pairing](#session). For this version, run the checked-out code directly with `AUTO_UPDATE=false`. Docker builds this checkout. The inherited updater targets upstream. See [service settings and limitations](services.md) before importing existing sessions.
+Use [local QR or phone pairing](#session). For this version, run the checked-out code directly with `AUTO_UPDATE=false`. Docker builds this checkout. The optional updater tracks this repository’s `alexa-md-readable-services` branch. See [service settings and limitations](services.md) before importing existing sessions.
 
 > [!IMPORTANT]
 > If you're deploying on platforms like Render, Koyeb, Railway, or similar cloud services, you'll need a `DATABASE_URL` (PostgreSQL) for persistent storage. VPS deployments can use local file storage.
@@ -154,8 +160,8 @@ Set these in `config.env`, or from WhatsApp with `.setvar KEY=VALUE` (no restart
 | `MULTI_HANDLERS` | `false` | commands work with or without a prefix |
 | `SUDO` | | numbers allowed to use the bot like the owner (manage with `.setsudo`) |
 | `LANGUAGE` | `english` | `english`, `manglish`, `turkish`, `indonesian`, `brazilian`, `hinglish`, `chinese`, `spanish`, or `french` (restart needed) |
-| `BOT_NAME` | `Raganork` | bot name |
-| `BOT_INFO` | `Raganork;Ryzen;default` | `name;owner;image url`, also set with `.setinfo` |
+| `BOT_NAME` | `Alexa MD` | bot name |
+| `BOT_INFO` | `Alexa MD;Owner;default` | `name;owner;image url`, also set with `.setinfo` |
 | `ALIVE` | | reply for `.alive` (see `.setalive help`) |
 | `BUTTONS` | `false` | interactive buttons, experimental |
 | `DISABLED_COMMANDS` | | comma-separated commands to turn off |
@@ -219,7 +225,7 @@ Set these in `config.env`, or from WhatsApp with `.setvar KEY=VALUE` (no restart
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `STICKER_DATA` | `Raganork` | `packname;author;emoji` for stickers (`.sticker` uses the sender's name as pack name) |
+| `STICKER_DATA` | `Alexa MD` | `packname;author;emoji` for stickers (`.sticker` uses the sender's name as pack name) |
 | `AUDIO_DATA` | `default` | `title;artist;image url` for `.take` on audio |
 
 </details>
@@ -294,13 +300,15 @@ Default prefix: `.`
 
 ## Calls
 
+`.callreject` works with the standard Baileys socket. The source distribution leaves out the two precompiled media files that had no corresponding build sources in this repository. Without them, `.call` and `.voicemail` are unavailable. The following commands describe installations with a compatible local media engine.
+
 - `.call <number>` calls someone and records their side; reply to an audio or video to play it to them.
 - `.call <number> ai <what to say or ask>` lets an AI make the call and report back. `.call voice` picks its voice.
 - `.voicemail on` answers missed calls and records a message. `.voicemail ai on` has an AI take the message and send you a summary.
 - `.voicemail exclude <number>` keeps voicemail from answering that person; `.voicemail include <number>` undoes it.
 - `.callreject on` declines calls, with a whitelist.
 
-AI features need `GEMINI_API_KEY`. Send `.call` or `.voicemail` for all options.
+AI calling also requires `ENABLE_PRIVATE_SERVICES=true` and `GEMINI_API_KEY`. Send `.call` or `.voicemail` for all options.
 
 ## Web server
 
@@ -317,7 +325,7 @@ Plugins can add their own pages and endpoints with `Module({ on: "/path", http: 
 <summary><b>Show the project layout</b></summary>
 
 ```
-raganork-md/
+alexa-md/
 ├── plugins/          # Bot commands, one file each (also where `.install` puts plugins)
 │   ├── utils/        # Helpers plugins share (media, downloads, language files)
 │   └── sql/          # Plugin installer table

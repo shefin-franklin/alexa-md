@@ -131,7 +131,7 @@ async function albumMessage(bot, jid, array, quoted) {
       newsletterName: `WhatsApp`,
       contentType: 1,
       timestamp: new Date().toISOString(),
-      senderName: "Raganork",
+      senderName: "Alexa MD",
       content: "Album Message",
       priority: "high",
       status: "sent",

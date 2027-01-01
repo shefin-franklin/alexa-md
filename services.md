@@ -1,6 +1,6 @@
 # Alexa MD service layer
 
-**7.5.22-rc.2** uses Baileys 7.3.1. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md).
+**7.5.22-rc.3** uses Baileys 7.4.0. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md).
 
 This modified version is based on [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md). The readable implementation in [core/private.js](core/private.js) follows the interfaces used by the checked-in callers. It does not include upstream secrets or reproduce undocumented server protocols.
 
@@ -15,7 +15,7 @@ AUTO_UPDATE=false
 
 Run `node index.js` and link your own account in WhatsApp's Linked Devices screen. For phone pairing use `SESSION=pair`. A local account skips remote credential import. Existing database sessions are read first. Back up the database before changing any session identifiers, since the existing startup cleanup can delete unlisted sessions.
 
-Docker builds this checkout. Leave auto-update off because the updater still targets upstream. Never share the startup logs, database, QR image, pairing codes or session IDs.
+Docker builds this checkout. Auto-update is off by default. The updater tracks the Alexa MD development branch. Never share the startup logs, database, QR image, pairing codes or session IDs.
 
 ## Chat commands
 
@@ -39,7 +39,7 @@ Set these values only for features you use. Service URLs must use HTTPS. Keep al
 | --- | --- |
 | Initial session | `SESSION_IMPORT_URL` and optional `SESSION_IMPORT_TOKEN`. Only use a service you control and trust with linked-device credentials. |
 | Announcements | `ANNOUNCEMENT_URL`. Disabled when unset. An enabled server can send text to connected bot owners. |
-| Live calls | The call screen supplies `GEMINI_API_KEY`. The optional `GEMINI_LIVE_MODEL` overrides the default model in the code. Use an audio-capable Gemini Live model available to your account. Call audio, prompts and tool definitions go to Google during AI calls. |
+| Live calls | Requires the optional call media engine. The call screen supplies `GEMINI_API_KEY`. The optional `GEMINI_LIVE_MODEL` overrides the default model in the code. Use an audio-capable Gemini Live model available to your account. Call audio, prompts and tool definitions go to Google during AI calls. |
 | Speech | Basic TTS sends text to Google Translate TTS. Set both `SPEECH_KEY` and `SPEECH_REGION` to use Microsoft Azure Speech for named voices and gender selection. The existing caller may fall back to Google on service errors. |
 | Gemini speech | Optional `GEMINI_TTS_MODEL` (default `gemini-2.5-flash-preview-tts`) and `GEMINI_TTS_VOICE` (default `Kore`). Choose a speech model available to your project. FFmpeg converts the returned 24 kHz mono PCM locally. |
 | Music identification | `ACR_ACCESS_KEY`, `ACR_ACCESS_SECRET` and optionally `ACR_HOST` for the ACRCloud project. Submitted audio goes to ACRCloud. A no-match response returns null. |
