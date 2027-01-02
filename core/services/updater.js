@@ -15,7 +15,7 @@ const herokuDeploy = require("./heroku-api");
 const localPackageJson = require("../../package.json");
 
 const semver = require("semver");
-const BRANCH = "alexa-md-readable-services";
+const BRANCH = "main";
 const REMOTE = `origin/${BRANCH}`;
 const REPO_URL = "https://github.com/shefin-franklin/alexa-md.git";
 const REMOTE_PACKAGE_URL =

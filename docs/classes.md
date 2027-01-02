@@ -1,4 +1,4 @@
-# Alexa MD SDK • 7.5.22-rc.3
+# Alexa MD SDK • 0.0.1
 
 This CommonJS SDK uses Baileys 7.4.0. It lives inside the bot and depends on its configuration, session features and database. Import classes from `lib/classes`. The previous paths under `core/constructors` forward to the same classes.
 

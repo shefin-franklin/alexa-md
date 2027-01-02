@@ -73,10 +73,10 @@ test("call rejection inspects all offers and only messages after a successful re
 });
 
 test("the updater uses Alexa MD, compares prereleases and preserves plugin edits", async () => {
-  assert.ok(isNewerVersion("7.5.22", "7.5.22-rc.3"));
-  assert.ok(isNewerVersion("7.5.22-rc.10", "7.5.22-rc.9"));
-  assert.ok(!isNewerVersion("7.5.22-rc.4", "7.5.22"));
-  const remote = "origin/alexa-md-readable-services";
+  assert.ok(isNewerVersion("0.0.1", "0.0.1-rc.3"));
+  assert.ok(isNewerVersion("0.0.1-rc.10", "0.0.1-rc.9"));
+  assert.ok(!isNewerVersion("0.0.1-rc.4", "0.0.1"));
+  const remote = "origin/main";
   const git = {
     fetch: async () => {},
     log: async ([range]) => { assert.equal(range, "HEAD.." + remote); return { total: 1 }; },

@@ -1,6 +1,6 @@
 # Alexa MD
 
-**7.5.22-rc.3** uses Baileys 7.4.0. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md) and [full Baileys method index](docs/baileys.md).
+**0.0.1** uses Baileys 7.4.0. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md) and [full Baileys method index](docs/baileys.md).
 
 A modified version of [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md) with a [readable service layer](services.md).
 
@@ -22,7 +22,7 @@ The [7.4.0 upgrade notes](docs/upgrade.md) cover the SDK, storage and optional c
 
 ## Get started
 
-Use [local QR or phone pairing](#session). For this version, run the checked-out code directly with `AUTO_UPDATE=false`. Docker builds this checkout. The optional updater tracks this repository’s `alexa-md-readable-services` branch. See [service settings and limitations](services.md) before importing existing sessions.
+Use [local QR or phone pairing](#session). For this version, run the checked-out code directly with `AUTO_UPDATE=false`. Docker builds this checkout. The optional updater tracks this repository’s `main` branch. See [service settings and limitations](services.md) before importing existing sessions.
 
 > [!IMPORTANT]
 > If you're deploying on platforms like Render, Koyeb, Railway, or similar cloud services, you'll need a `DATABASE_URL` (PostgreSQL) for persistent storage. VPS deployments can use local file storage.
@@ -42,7 +42,7 @@ Use [local QR or phone pairing](#session). For this version, run the checked-out
 
 ```bash
 npm install -g yarn pm2
-git clone --branch alexa-md-readable-services https://github.com/shefin-franklin/alexa-md.git
+git clone --branch main https://github.com/shefin-franklin/alexa-md.git
 cd alexa-md
 ```
 
