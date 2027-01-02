@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link WhatsApp · Alexa MD</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #eff5f3; color: #102d28; font: 16px/1.5 system-ui, sans-serif }
+  main { max-width: 480px; margin: 5vh auto; padding: 24px; background: white; border-radius: 20px }
+  strong { color: #076753 }
+  h1 { font-size: 26px; margin: 6px 0 }
+  input, button { display: block; width: 100%; font: inherit; padding: 12px; border: 1px solid #80968f; border-radius: 8px; margin-top: 8px }
+  button { background: #076753; color: white; font-weight: bold; cursor: pointer }
+  img { display: block; width: min(100%, 58vh); margin: auto; image-rendering: pixelated }
+  [hidden] { display: none }
+</style>
+<main>
+  <strong>Alexa MD</strong>
+  <h1>Link WhatsApp</h1>
+  <form autocomplete="off">
+    <p>Copy the latest private QR access key from your Render logs. Only use your own service.</p>
+    <label>QR access key<input type="password" required autocomplete="off" spellcheck="false"></label>
+    <button>Show QR code</button>
+  </form>
+  <img hidden alt="WhatsApp linked device QR code">
+  <p role="status"></p>
+</main>
+<script>
+  const form = document.querySelector("form");
+  const input = document.querySelector("input");
+  const image = document.querySelector("img");
+  const message = document.querySelector("p[role]");
+  let objectURL, timer, key;
+  function clear(text) {
+    clearTimeout(timer);
+    key = "";
+    image.hidden = true;
+    image.removeAttribute("src");
+    URL.revokeObjectURL(objectURL);
+    message.textContent = text;
+    form.hidden = false;
+  }
+  async function refresh() {
+    const current = key;
+    try {
+      const response = await fetch("/qr/image", {
+        headers: { Authorization: "Bearer " + current },
+        cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000)
+      });
+      if (key !== current) return;
+      if (response.status === 401) {
+        return clear("No active QR for this key. Check Linked devices on your phone. If unlinked, use the newest key in Render logs.");
+      }
+      if (response.status !== 409) {
+        if (!response.ok || response.headers.get("content-type") !== "image/png") throw new Error();
+        const blob = await response.blob();
+        if (key !== current) return;
+        URL.revokeObjectURL(objectURL);
+        image.src = objectURL = URL.createObjectURL(blob);
+        image.hidden = false;
+        message.textContent = "On your phone, open WhatsApp → Linked devices → Link a device. Scan this code. It refreshes automatically.";
+      }
+      timer = setTimeout(refresh, 2500);
+    } catch {
+      if (key === current) clear("Could not load the QR code. Check your connection and try again.");
+    }
+  }
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    key = input.value.trim();
+    input.value = "";
+    form.hidden = true;
+    message.textContent = "Loading QR code…";
+    refresh();
+  };
+  window.addEventListener("pagehide", () => clear(""));
+</script>
+</html>

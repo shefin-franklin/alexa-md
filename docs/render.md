@@ -6,10 +6,13 @@
 
 1. Sign in to Render and follow the link above. Alternatively, select **New → Blueprint** and connect `shefin-franklin/alexa-md` on `main`. Render looks for [render.yaml](../render.yaml) at the repository root.
 2. Review the proposed web service and Postgres database in Oregon. Both request the free plan. Check availability and any quoted charges in your workspace before deploying. Choose **Deploy Blueprint** or **Apply**.
-3. Open the web service's **Logs** on a computer. On your phone, open **WhatsApp → Linked devices → Link a device** and scan your own current QR code. Only people you trust should have access to these logs. Never share the QR code, database URL or pairing codes.
-4. Open `/health` on your service URL. An `OK` response verifies the web server. Check `/status` for a connected session and send `.ping` from the linked account to verify WhatsApp.
+3. With `SESSION=qr:main`, wait for the deployment to go live. On your computer, open the web service's **Logs** and find the latest **private QR access key** for `local-main`.
+4. Open your own HTTPS service URL with `/qr` appended, for example `https://your-service.onrender.com/qr`. Paste only the key into the page and select **Show QR code**. On your phone, open **WhatsApp → Linked devices → Link a device** and scan the image. It refreshes automatically. Never share your logs, QR image, access key, database URL or pairing codes.
+5. Open `/health` on your service URL. An `OK` response verifies the web server. Check `/status` for a connected session and send `.ping` from the linked account to verify WhatsApp.
 
-If the logs wrap the QR code, open the web service's **Environment** settings. Set `SESSION=pair:main` and add `PAIRING_NUMBER` with your own number including the country code, digits only. Save and redeploy. Choose **Link with phone number instead** in WhatsApp and enter the code from your service logs. Keeping the name `main` preserves the same session.
+Render adds spacing between log lines, so scanning a terminal QR there is unreliable. The page displays a PNG. The key only works while that connection is waiting to pair. If the service reconnects, use the newest key in Logs. If the service still prints a text QR, deploy the latest commit from `main` and wait until it is live. No additional environment variables are required on Render.
+
+To pair without scanning, open the web service's **Environment** settings. Set `SESSION=pair:main` and add `PAIRING_NUMBER` with your own number including the country code, digits only. Save and redeploy. Choose **Link with phone number instead** in WhatsApp and enter the code from your service logs. Keeping the name `main` preserves the same session.
 
 ## What Render configures
 

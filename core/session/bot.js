@@ -11,6 +11,7 @@ const { bindings, ready: baileysPromise, resolveWaVersion } = require("./baileys
 const { createSessionCaches, wireCacheEvents } = require("./caches");
 const { buildSocketOptions } = require("./socket-options");
 const { handleConnectionUpdate } = require("./connection");
+const { clearQr } = require("./render-qr");
 const { wireEvents } = require("./events");
 const { planReconnect, SLOW_RETRY_MS, SLOW_RETRY_LOG_EVERY_MS } = require("./reconnect");
 const { attachSocketFeatures } = require("./features");
@@ -54,6 +55,7 @@ class WhatsAppBot {
   }
 
   _teardownSocket() {
+    clearQr(this.sock);
     const sock = this.sock;
     if (!sock) return;
     try {

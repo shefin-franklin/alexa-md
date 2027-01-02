@@ -45,7 +45,7 @@ function install() {
 function lastLines(text, lines) {
   const all = stripAnsi(text).split("\n");
   if (all.length && all[all.length - 1] === "") all.pop();
-  return all.slice(-lines).join("\n");
+  return all.slice(-lines).join("\n").replace(/private QR access key: [\w-]+/g, "private QR access key: [hidden]");
 }
 
 function readFileTail(filePath, lines) {

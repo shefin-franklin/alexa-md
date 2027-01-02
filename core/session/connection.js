@@ -13,6 +13,7 @@ const { bindings, retireWaVersion } = require("./baileys");
 const { STABLE_CONNECTION_MS } = require("./reconnect");
 const { sendStartMessage } = require("./start-message");
 const { handlePairing, isLocalSession } = require("./terminal-login");
+const { showRenderQr, clearQr } = require("./render-qr");
 const { isHatchedId, forgetHatched, removeHatched } = require("./hatchery");
 
 const isBanned = (statusCode, error) =>
@@ -26,10 +27,11 @@ const closedSockets = new WeakSet();
 async function handleConnectionUpdate(bot, update) {
   const sock = bot.sock;
   const { connection, lastDisconnect, qr } = update;
+  if (update.isNewLogin || connection === "open" || connection === "close") clearQr(sock);
   const pairing = Boolean(qr) && (await handlePairing(bot, bot.sock));
   if (qr && !pairing && bot.hatch?.onQr) {
     await bot.hatch.onQr(qr);
-  } else if (qr && !pairing) {
+  } else if (qr && !pairing && !showRenderQr(bot, sock, qr)) {
     logger.info(
       { session: bot.sessionId },
       `QR code received, generating terminal QR...`,
