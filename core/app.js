@@ -12,6 +12,7 @@ const { BotManager } = require("./session/manager");
 const { getQueueLength } = require("./store");
 const { handleRoute, keyWarning } = require("./http-routes");
 const { handleRenderQr } = require("./session/render-qr");
+const { handleDashboard } = require("./advanced/dashboard");
 const {
   ensureTempDir,
   TEMP_DIR,
@@ -52,7 +53,7 @@ function createServer(manager) {
     } else if (path === "/status") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(buildStatus(manager)));
-    } else if (!handleRenderQr(req, res, manager, path) && !handleRoute(req, res, manager)) {
+    } else if (!handleDashboard(req, res, manager, path) && !handleRenderQr(req, res, manager, path) && !handleRoute(req, res, manager)) {
       res.writeHead(200, { "Content-Type": "text/plain" });
       res.end("Alexa MD is running!");
     }

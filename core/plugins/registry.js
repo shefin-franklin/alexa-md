@@ -78,7 +78,7 @@ function patternFor(cmd) {
   return pattern;
 }
 
-const RESERVED_PATHS = ["/health", "/status"];
+const RESERVED_PATHS = ["/health", "/status", "/admin", "/admin/api", "/qr", "/qr/image"];
 
 function httpRoute(info, func) {
   const on = info.on;

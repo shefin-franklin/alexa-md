@@ -79,6 +79,7 @@ function wireEvents(bot) {
     }
     try {
       await groupUpdate(bot.sock, update);
+      await require("../advanced/events").participants(bot.sock, update);
     } catch (err) {
       logger.warn(
         { session: bot.sessionId, jid: update.id, err },

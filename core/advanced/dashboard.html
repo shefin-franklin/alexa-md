@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alexa MD · Operations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f6;color:#182c32;font:15px/1.5 system-ui,sans-serif}
+header{background:#112e34;color:#fff}
+header>div,main{max-width:1100px;margin:auto;padding:20px 24px}
+header strong{font-size:20px;margin-right:auto}
+header b{color:#77e1bc}
+h1,h2,p{margin:0 0 14px}h1{font-size:27px}h2{font-size:18px}
+p,small,label{color:#526570}a{color:#066554}#available{white-space:pre-line;display:block}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+input,button,select,textarea{font:inherit;min-width:0;max-width:100%;border:1px solid #bed1d6;background:white;color:inherit;padding:10px 13px;border-radius:8px}
+input,textarea{width:100%;margin:6px 0 12px}
+textarea{resize:vertical}button{background:#096c5a;color:white;cursor:pointer;border-color:transparent;font-weight:600}
+button:hover{background:#084d42}button:disabled{opacity:.6;cursor:wait}
+header button{border-color:#548083;background:transparent}select{color:#17343a}
+section,.card{background:white;padding:22px;border:1px solid #dfe6e8;border-radius:14px;min-width:0}
+#login{margin:9vh auto;max-width:440px;padding:32px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+#stats{grid-template-columns:repeat(4,1fr)}
+.card{display:flex;flex-direction:column;gap:6px}.card strong{font-size:24px}
+#flags{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#flags button{border:1px solid #bbe2ce;background:#e4f6ef;color:#11604d;text-align:left}
+#flags button[aria-pressed=false]{border-color:#dee4e6;background:#f5f7f8;color:#596d78}
+pre,#notice{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:260px;overflow:auto}
+#notice:not(:empty){background:#fff2ce;padding:14px;border-radius:10px;margin-bottom:12px}
+#history div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid #edf2f3}
+#history{max-height:320px;overflow:auto}#members,#groups{width:100%;margin:6px 0 12px}
+[hidden]{display:none!important}
+@media(max-width:700px){.grid{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}main,header>div{padding:16px}.card{padding:14px}header strong{width:100%}}
+</style>
+<header><div class="row"><strong>Alexa <b>MD</b></strong><select id="account" aria-label="Account" hidden></select><button id="refresh" hidden>Refresh</button><button id="logout" hidden>Sign out</button></div></header>
+<main>
+<div id="notice" role="status"></div>
+<section id="login">
+<h1>Operations dashboard</h1>
+<p>Use your service’s admin token on a trusted HTTPS connection. It stays in this tab until you sign out or reload.</p>
+<form autocomplete="off"><label>Admin token<input id="token" required type="password" autocomplete="off"></label><button>Sign in</button></form>
+<p>Pairing on Render? <a href="/qr" target="_blank" rel="noopener">Open the QR page</a> with the separate key from your service logs.</p>
+</section>
+<div id="workspace" hidden>
+<h1>Account overview</h1>
+<div id="stats" class="grid"></div>
+<div class="grid">
+<section><h2>Feature controls</h2><div id="flags"></div></section>
+<section><h2>Account policy</h2>
+<div class="row"><button id="mode"></button><button id="online">Online</button><button id="offline">Offline</button></div>
+<pre id="policy"></pre>
+<div class="row"><select id="field" aria-label="Policy"><option>rate</option><option>quiet</option><option>broadcast</option></select><button id="apply">Apply</button></div>
+<input id="change" aria-label="Policy value" placeholder="20, 22:00-07:00 or on/off">
+</section></div>
+<div class="grid">
+<section><h2>Groups</h2><button id="load">Load groups</button>
+<select id="groups" aria-label="Groups" hidden></select><pre id="details"></pre>
+<select id="members" aria-label="Members" hidden></select>
+<div class="row" id="actions" hidden><button>Promote</button><button>Demote</button><button>Remove</button></div>
+</section>
+<section><h2>Console</h2>
+<select id="kind" aria-label="Operation"><option value="command">Run command</option><option value="message">Send message</option><option value="ask">Ask agent</option></select>
+<input id="jid" aria-label="Destination" placeholder="Select a group or enter a chat JID">
+<label>Input<textarea id="input" rows="3" maxlength="3000" placeholder="poll Lunch? | Soup | Salad"></textarea></label>
+<button id="run">Review action</button><pre id="output"></pre><small id="available"></small>
+</section>
+</div>
+<section><h2>Recent actions</h2><div id="history"></div></section>
+</div>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+let token = "", selected = "", timer;
+const show = (id, value) => { el(id).hidden = !value; };
+const text = (id, value) => { el(id).textContent = value; };
+const make = (type, value) => { const e = document.createElement(type); e.textContent = value; return e; };
+async function api(action, data = {}) {
+  const res = await fetch("/admin/api", {method:"POST", headers:{"Authorization":"Bearer " + token,"Content-Type":"application/json"},
+    body: JSON.stringify({action,id:selected,...data}), redirect:"error", cache:"no-store"});
+  if (res.status === 401) throw Error("Invalid admin token.");
+  const result = await res.json();
+  if (!res.ok) throw Error(result.error || "Operation unavailable.");
+  return result;
+}
+async function run(fn) {
+  text("notice","");
+  try { await fn(); } catch (e) { text("notice",e.message); }
+}
+async function review(action, data, title) {
+  if (!confirm(title + "\n" + el("account").selectedOptions[0].textContent)) return;
+  const account = selected;
+  const answer = await api(action,{...data,confirm:true});
+  if (account !== selected) return;
+  text("output",answer.result);
+  await overview();
+}
+async function overview() {
+  if (!selected) return;
+  const id = selected;
+  const s = await api("overview");
+  if (id !== selected) return;
+  show("workspace",true);
+  const stats = el("stats");
+  stats.replaceChildren();
+  for (const [key,value] of Object.entries({"Messages":s.metrics.received,"Commands run":s.metrics.commands,"Failed":s.metrics.failed,"Memory":s.memory+" MB"})) {
+    const card = make("div",""); card.className="card"; card.append(make("small",key),make("strong",value)); stats.append(card);
+  }
+  text("mode",s.mode + " mode");
+  el("mode").onclick = () => run(()=>review("mode",{value:s.mode==="private"?"public":"private"},"Change account mode?"));
+  el("flags").replaceChildren();
+  for (const [name,on] of Object.entries(s.flags)) {
+    const button=make("button", name+" · "+(on?"on":"off")); button.setAttribute("aria-pressed",String(on));
+    button.onclick=()=>run(()=>review("flag",{name,value:on?"off":"on"},"Turn "+name+" "+(on?"off":"on")+"?"));
+    el("flags").append(button);
+  }
+  text("policy",Object.entries(s.policy).map(([k,v])=>k+" · "+v).join("\n"));
+  text("available",s.commands+" registered commands · Agent "+(s.agent?"configured":"off")+"\nConsole commands · "+s.available.join(", "));
+  el("history").replaceChildren();
+  if (!s.audit.length) text("history","No recent actions.");
+  for (const row of s.audit) {
+    const div=make("div",""); div.append(make("span",row.action+" · "+row.outcome),make("small",row.source+" · "+new Date(row.at).toLocaleTimeString()));
+    el("history").append(div);
+  }
+}
+async function select() {
+  selected=el("account").value;
+  for (const id of ["workspace","groups","members","actions"]) show(id,false);
+  for (const id of ["details","output"]) text(id,"");
+  for (const id of ["jid","input","change"]) el(id).value="";
+  await overview();
+}
+async function refresh() {
+  const sessions=await api("sessions");
+  for(const id of ["account","refresh","logout"]) show(id,true);
+  show("login",false);
+  el("account").replaceChildren(...sessions.filter(s=>s.online).map(s=>new Option(s.label,s.id)));
+  if (sessions.some(s=>s.online && s.id===selected)) el("account").value=selected;
+  await select();
+  if (!selected) text("notice","No linked account online. Pair WhatsApp first, then refresh.");
+  clearInterval(timer);
+  timer=setInterval(()=>overview().catch(()=>text("notice","Refresh to reconnect.")),15000);
+}
+document.querySelector("form").onsubmit=e=>{e.preventDefault();token=el("token").value.trim();el("token").value="";run(refresh);};
+el("account").onchange=()=>run(select);
+el("logout").onclick=()=>{token="";location.reload();};
+el("refresh").onclick=()=>run(refresh);
+el("load").onclick=()=>run(async()=>{
+  const id=selected, groups=await api("groups");
+  if (id!==selected) return;
+  el("groups").replaceChildren(new Option("Select a group",""),...groups.map(g=>new Option(g.subject+" ("+g.size+")",g.id)));
+  show("groups",true);
+});
+el("groups").onchange=()=>run(async()=>{
+  const id=selected, jid=el("groups").value;
+  el("jid").value=jid;
+  show("members",false);show("actions",false);text("details","");
+  if(!jid)return;
+  const g=await api("inspect",{jid});
+  if (id!==selected||jid!==el("groups").value)return;
+  text("details",g.subject+"\n"+Object.entries(g.protections).map(([k,v])=>k+" · "+(v?"on":"off")).join("\n"));
+  el("members").replaceChildren(...g.members.map(p=>new Option(p.id+(p.admin?" · Admin":""),p.id)));
+  show("members",true);show("actions",true);
+});
+for(const b of el("actions").children)b.onclick=()=>run(()=>review("moderate",{name:b.textContent.toLowerCase(),jid:el("groups").value,value:el("members").value},b.textContent+" "+el("members").value+"?"));
+for(const id of ["online","offline"])el(id).onclick=()=>run(()=>review("presence",{value:id==="online"?"available":"unavailable"},"Go "+id+"?"));
+el("apply").onclick=()=>run(()=>review("policy",{name:el("field").value,value:el("change").value},"Change "+el("field").value+" to "+el("change").value+"?"));
+el("kind").onchange=()=>show("jid",el("kind").value!=="ask");
+el("run").onclick=()=>run(()=>review(el("kind").value,{value:el("input").value,jid:el("jid").value},el("kind").value+" "+(el("kind").value==="ask"?"":el("jid").value)+"\n"+el("input").value));
+</script>
+</html>

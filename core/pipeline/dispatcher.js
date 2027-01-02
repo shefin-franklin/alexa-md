@@ -12,13 +12,16 @@ const { parseBool } = require("../config/store");
 const { isOwner, isStatus, adminAccessFor, isGroupAdmin } = require("../identity");
 const { parseText, isControlMessage } = require("./normalize");
 const { classify, POLICY } = require("./errors");
+const advanced = require("../advanced/commands");
+const operations = require("../advanced/operations");
+const state = require("../advanced/state");
 const { createQueue } = require("./queue");
 
 const { parse, groupOn } = require("./group-access");
 const groupAccess = derived("GROUP_ACCESS", parse);
 
 const disabledCommandList = derived("DISABLED_COMMANDS", (raw) =>
-  typeof raw === "string" ? raw.split(",") : [],
+  Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [],
 );
 
 const parseAliases = (raw) => {
@@ -82,6 +85,8 @@ const isOwnerMessage = (env) => Boolean(env.fromMe) || isOwner(env.sender, env.s
 const answersTo = (env) => !config.isPrivate || isOwnerMessage(env);
 
 function permitted(cmd, env) {
+  if (cmd.selfOnly) return Boolean(env.fromMe);
+  if (cmd.advanced && env.isGroup && operations.delegated(commandName(cmd), env.featureSettings?.roles, env.sender)) return true;
   if (cmd.on === "group-update") return true;
   if (!cmd.fromMe) return true;
   return isOwnerMessage(env);
@@ -176,6 +181,12 @@ function build(cmd, env) {
 async function prepare(cmd, env, disabled, pattern) {
   const { msg, sock, jid } = env;
   if (!(await mayInvoke(cmd, env))) return null;
+  const tracked = isUserCommand(cmd) && env.featureSettings;
+  if (tracked && !operations.check(nameOf(cmd), tracked, isOwnerMessage(env), env.sender)) {
+    state.metrics().denied++;
+    if (isOwnerMessage(env)) await sock.sendMessage(jid, { text: "This feature is disabled. Check the account flags." });
+    return null;
+  }
   if (!config.READ_MESSAGES && config.READ_COMMAND && cmd.on === undefined && answersTo(env)) {
     await sock.readMessages([msg.key]);
   }
@@ -205,11 +216,20 @@ async function prepare(cmd, env, disabled, pattern) {
   }
 
   return async () => {
+    let outcome = "ok";
+    const typing = tracked?.typing && typeof sock.sendPresenceUpdate === "function";
+    if (tracked) state.metrics().commands++;
+    if (typing) await sock.sendPresenceUpdate("composing", jid).catch(() => {});
     try {
       await cmd.function(whats, match);
       if (showReactions(cmd, env)) await react(env, cmd, "✅");
     } catch (error) {
+      outcome = "failed";
+      if (tracked) state.metrics().failed++;
       await handleError(cmd, env, error);
+    } finally {
+      if (typing) await sock.sendPresenceUpdate("paused", jid).catch(() => {});
+      if (tracked) await state.audit(nameOf(cmd), outcome).catch(() => console.warn("Audit entry could not be saved."));
     }
   };
 }
@@ -228,13 +248,19 @@ function runCommand(cmd, env, disabled, pattern) {
   );
 }
 
-function dispatch(env) {
-  env.parsedText = applyAlias(parseText(env.text));
+async function dispatch(env) {
+  const route = advanced.resolve(applyAlias(parseText(env.text)), env);
+  env.parsedText = route.text;
+  if (context.accountId() && !env.offline) {
+    env.featureSettings = await state.read("settings");
+    require("../advanced/events").incoming(env, env.featureSettings).catch(() => console.warn("Event notification failed."));
+  }
   const disabled = disabledCommandList();
   const groupOff = env.jid.endsWith("@g.us") && !groupOn(groupAccess(), env.jid) && !isOwnerMessage(env);
   for (const cmd of commands) {
     try {
       if (env.offline && !cmd.offline) continue;
+      if (isUserCommand(cmd) && (route.unavailable || (route.exact && cmd !== route.exact))) continue;
       const pattern = patternFor(cmd);
       if (!matches(cmd, env, pattern) || !permitted(cmd, env)) continue;
       if (groupOff && (isUserCommand(cmd) || cmd.followUp)) continue;

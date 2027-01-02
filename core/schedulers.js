@@ -178,6 +178,7 @@ async function sendDueMessages(client, sessionId) {
 
         try {
           messageData = JSON.parse(msg.dataValues.message);
+          if (messageData?._reminder) delete messageData._reminder;
           if (messageData._media) {
             const stored = await loadMedia(messageData._media);
             if (stored) messageData[messageData._mediaType] = stored.data;

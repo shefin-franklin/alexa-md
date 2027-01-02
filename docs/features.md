@@ -1,6 +1,6 @@
 # Alexa MD commands and setup
 
-Alexa MD is based on [Raganork-MD 7.5.21 by Sourav K](https://github.com/souravkl11/raganork-md/tree/9de60fd1a5ffcdf1b1c27cd8870e09245634e9ba). With the default settings, its 32 upstream plugins register 166 command patterns and 12 event handlers. Alexa MD adds two commands in `services.js`. Registration means the command is recognized. Permissions, chat settings, provider access and optional dependencies still determine whether it can run.
+Alexa MD is based on [Raganork-MD 7.5.21 by Sourav K](https://github.com/souravkl11/raganork-md/tree/9de60fd1a5ffcdf1b1c27cd8870e09245634e9ba). With the default settings, its 32 upstream plugins register 166 command patterns and 12 event handlers. Alexa MD adds two commands in `services.js` and [88 advanced commands](x-asena.md) in `xasena.js`, bringing the default total to **256 command patterns and 12 event handlers**. Registration means the command is recognized. Permissions, chat settings, provider access and optional dependencies still determine whether it can run.
 
 ## Quick checks
 
@@ -48,6 +48,7 @@ Use the configured prefix before the command name. The default is a dot. The las
 | [wamsg.js](../plugins/wamsg.js) | `react` `edit` `send` `forward` `retry` `vv` `delete` | — |
 | [warn.js](../plugins/warn.js) | `warn` `rmwarn` `resetwarn` `setwarnlimit` | — |
 | [welcome.js](../plugins/welcome.js) | `welcome` `testwelcome` `goodbye` `testgoodbye` | — |
+| [xasena.js](../plugins/xasena.js) | [Advanced command reference](x-asena.md) including `agent`, `note`, `privacy`, `groupsetup` and `policy` | Dispatcher and participant hooks |
 | [youtube.js](../plugins/youtube.js) | `song` `yts` `ytv` `video` `yta` `play` `ytlogin` `ytlogout` `spotify` | text |
 
 ## Optional call engine

@@ -14,6 +14,7 @@ The [7.4.0 upgrade notes](docs/upgrade.md) cover the SDK, storage and optional c
 
 See the [plugin and command guide](docs/features.md) for the complete list and setup requirements.
 
+- [X-Asena features](docs/x-asena.md) including the optional `/admin` dashboard, assistant, group presets, roles, polls, chat notes and recurring reminders. Start with `.status`, `.cmdlist` and `.help poll`.
 - Call notifications, rejection and link creation. Live media and voicemail require separate components.
 - [Service commands](services.md#chat-commands) including `.services`, `.speak voices` and `.speak {Kore} Hello`
 - Plugins can add web pages and APIs, protected by a key
