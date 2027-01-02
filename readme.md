@@ -20,6 +20,12 @@ The [7.4.0 upgrade notes](docs/upgrade.md) cover the SDK, storage and optional c
 - Media downloads, stickers and editing
 - Plugins installable from a URL
 
+## Deploy on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/shefin-franklin/alexa-md)
+
+The [Blueprint](render.yaml) requests a free Docker web service and Postgres database in Oregon. Use it for a new installation. Read the [Render setup guide](docs/render.md) for pairing, free-plan limits and existing sessions.
+
 ## Get started
 
 Use [local QR or phone pairing](#session). For this version, run the checked-out code directly with `AUTO_UPDATE=false`. Docker builds this checkout. The optional updater tracks this repository’s `main` branch. See [service settings and limitations](services.md) before importing existing sessions.
