@@ -331,28 +331,34 @@ Plugins can add their own pages and endpoints with `Module({ on: "/path", http: 
 
 ```
 alexa-md/
-├── plugins/          # Bot commands, one file each (also where `.install` puts plugins)
-│   ├── utils/        # Helpers plugins share (media, downloads, language files)
-│   └── sql/          # Plugin installer table
-├── core/             # Everything the plugins run on
-│   ├── app.js        # Boot sequence and the /health and /status server
-│   ├── http-routes.js # Pages and endpoints added by plugins
-│   ├── handler.js    # Entry point for incoming messages
-│   ├── pipeline/     # Message pipeline: middleware (antibot, antispam, filters, ...) and the command dispatcher
-│   ├── session/      # One WhatsApp session: socket, reconnects, manager, features (albums, anti-delete, voicemail)
-│   ├── calls/        # Call signaling, audio and video media
-│   ├── plugins/      # Command registry and plugin loader
-│   ├── db/           # Sequelize setup, models and per-session scoping
-│   ├── config/       # Typed settings: schema, store, derived values
-│   ├── services/     # Updater and the Render API client
-│   ├── constructors/ # Message objects handed to plugins
-│   └── private.js    # Readable service adapters (see services.md)
-├── external-plugins/ # Optional plugins to `.install`
-├── config.js         # Settings object plugins read (config.X)
-├── main.js           # Module() and commands, for plugins
-├── index.js          # Main entry point
-├── temp/             # Temporary files (when TEMP_DIR=temp)
-└── package.json      # Dependencies
+├── index.js          # Start the bot
+├── config.js         # Read settings
+├── main.js           # Public plugin API
+├── package.json
+├── yarn.lock
+├── Dockerfile
+├── render.yaml
+├── lib/
+│   ├── classes/      # Message, ReplyMessage, Group and other Baileys wrappers
+│   ├── connection/   # Authentication, sockets, reconnects and calls
+│   ├── database/     # Sequelize models, migrations and account data
+│   ├── handlers/     # Message processing, plugin loading and dispatch
+│   ├── middleware/   # Filters and access checks
+│   ├── cache/        # Session and database caches
+│   ├── services/     # Startup, scheduling, updates and service adapters
+│   └── utils/        # Configuration, identity, media and shared helpers
+├── plugins/          # Installed plugins also live directly here
+│   ├── essential/
+│   ├── group/
+│   ├── moderation/
+│   ├── owner/
+│   ├── media/
+│   └── optional/     # Loaded by default
+├── languages/        # Translation files and English fallback
+├── dashboard/        # Admin and QR pages
+├── docs/
+├── scripts/
+└── test/
 ```
 
 </details>

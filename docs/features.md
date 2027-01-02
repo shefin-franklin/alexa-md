@@ -16,36 +16,36 @@ Use the configured prefix before the command name. The default is a dot. The las
 
 | Plugin source | Command names | Listeners |
 | --- | --- | --- |
-| [afk.js](../plugins/afk.js) | `afk` | message |
-| [autostatus.js](../plugins/autostatus.js) | `autostatus` | — |
-| [autovv.js](../plugins/autovv.js) | `autovv` | text, message |
-| [call-reject.js](../plugins/call-reject.js) | `callreject` | — |
-| [call.js](../plugins/call.js) | `call` `voicemail` | — |
-| [commands.js](../plugins/commands.js) | `info` `list` `alive` `setalive` `menu` `games` `setinfo` `setname` `setowner` `setimage` `testalive` `mem` | — |
-| [converters.js](../plugins/converters.js) | `img` `sticker` `mp3` `slow` `sped` `bass` `photo` `doc` `upload` `square` `resize` `compress` `stickeraudio` `zap` `spoiler` | — |
-| [external-plugin.js](../plugins/external-plugin.js) | `install` `plugin` `remove` `pupdate` | — |
-| [fancy.js](../plugins/fancy.js) | `fancy` | — |
-| [filter.js](../plugins/filter.js) | `filter` `delfilter` `testfilter` | — |
-| [group-protect.js](../plugins/group-protect.js) | `antibot` `antispam` `pdm` `antidemote` `antipromote` `antilink` `antistatus` `antiword` | message, text |
-| [group-updates.js](../plugins/group-updates.js) | `stickcmd` `unstick` `getstick` `automute` `autounmute` `getmute` `antifake` | group-update |
-| [group.js](../plugins/group.js) | `clear` `kick` `add` `promote` `requests` `leave` `quoted` `demote` `mute` `unmute` `jid` `invite` `revoke` `glock` `gunlock` `gname` `gdesc` `common` `diff` `tag` `block` `join` `unblock` `getjids` `pp` `gpp` `gstatus` | — |
-| [hatch.js](../plugins/hatch.js) | `hatch` | text |
-| [manage.js](../plugins/manage.js) | `setvar` `getvar` `delvar` `setenv` `allvar` `language` `adminaccess` `settings` `mode` `antidelete` `setsudo` `getsudo` `delsudo` `enablegroup` `disablegroup` `disappear` `toggle` `alias` | — |
-| [media.js](../plugins/media.js) | `trim` `black` `avmix` `vmix` `circle` `gif` `interp` `rotate` `flip` | — |
-| [mention.js](../plugins/mention.js) | `mention` | text |
-| [message-stats.js](../plugins/message-stats.js) | `msgs` `inactive` `users` | — |
-| [owner-tools.js](../plugins/owner-tools.js) | `platform` `uptime` | text |
-| [pdf.js](../plugins/pdf.js) | `pdf` | — |
-| [restart.js](../plugins/restart.js) | `reload` `reboot` `restart` `log` | — |
-| [schedule.js](../plugins/schedule.js) | `schedule` `cancel` | — |
-| [services.js](../plugins/services.js) | `services` | — |
-| [take.js](../plugins/take.js) | `take` `mp4` `url` | — |
-| [test.js](../plugins/test.js) | `age` `cntd` `ping` | — |
-| [updater.js](../plugins/updater.js) | `update` | — |
-| [wamsg.js](../plugins/wamsg.js) | `react` `edit` `send` `forward` `retry` `vv` `delete` | — |
-| [warn.js](../plugins/warn.js) | `warn` `rmwarn` `resetwarn` `setwarnlimit` | — |
-| [welcome.js](../plugins/welcome.js) | `welcome` `testwelcome` `goodbye` `testgoodbye` | — |
-| [xasena.js](../plugins/xasena.js) | [Advanced command reference](x-asena.md) including `watchers`, `note`, `privacy`, `groupsetup` and `policy` | Dispatcher and participant hooks |
+| [afk.js](../plugins/owner/afk.js) | `afk` | message |
+| [autostatus.js](../plugins/optional/autostatus.js) | `autostatus` | — |
+| [autovv.js](../plugins/optional/autovv.js) | `autovv` | text, message |
+| [call-reject.js](../plugins/moderation/call-reject.js) | `callreject` | — |
+| [call.js](../plugins/optional/call.js) | `call` `voicemail` | — |
+| [commands.js](../plugins/essential/commands.js) | `info` `list` `alive` `setalive` `menu` `games` `setinfo` `setname` `setowner` `setimage` `testalive` `mem` | — |
+| [converters.js](../plugins/media/converters.js) | `img` `sticker` `mp3` `slow` `sped` `bass` `photo` `doc` `upload` `square` `resize` `compress` `stickeraudio` `zap` `spoiler` | — |
+| [external-plugin.js](../plugins/owner/external-plugin.js) | `install` `plugin` `remove` `pupdate` | — |
+| [fancy.js](../plugins/optional/fancy.js) | `fancy` | — |
+| [filter.js](../plugins/moderation/filter.js) | `filter` `delfilter` `testfilter` | — |
+| [group-protect.js](../plugins/moderation/group-protect.js) | `antibot` `antispam` `pdm` `antidemote` `antipromote` `antilink` `antistatus` `antiword` | message, text |
+| [group-updates.js](../plugins/group/group-updates.js) | `stickcmd` `unstick` `getstick` `automute` `autounmute` `getmute` `antifake` | group-update |
+| [group.js](../plugins/group/group.js) | `clear` `kick` `add` `promote` `requests` `leave` `quoted` `demote` `mute` `unmute` `jid` `invite` `revoke` `glock` `gunlock` `gname` `gdesc` `common` `diff` `tag` `block` `join` `unblock` `getjids` `pp` `gpp` `gstatus` | — |
+| [hatch.js](../plugins/optional/hatch.js) | `hatch` | text |
+| [manage.js](../plugins/owner/manage.js) | `setvar` `getvar` `delvar` `setenv` `allvar` `language` `adminaccess` `settings` `mode` `antidelete` `setsudo` `getsudo` `delsudo` `enablegroup` `disablegroup` `disappear` `toggle` `alias` | — |
+| [media.js](../plugins/media/media.js) | `trim` `black` `avmix` `vmix` `circle` `gif` `interp` `rotate` `flip` | — |
+| [mention.js](../plugins/group/mention.js) | `mention` | text |
+| [message-stats.js](../plugins/group/message-stats.js) | `msgs` `inactive` `users` | — |
+| [owner-tools.js](../plugins/owner/owner-tools.js) | `platform` `uptime` | text |
+| [pdf.js](../plugins/media/pdf.js) | `pdf` | — |
+| [restart.js](../plugins/owner/restart.js) | `reload` `reboot` `restart` `log` | — |
+| [schedule.js](../plugins/optional/schedule.js) | `schedule` `cancel` | — |
+| [services.js](../plugins/essential/services.js) | `services` | — |
+| [take.js](../plugins/media/take.js) | `take` `mp4` `url` | — |
+| [test.js](../plugins/essential/test.js) | `age` `cntd` `ping` | — |
+| [updater.js](../plugins/owner/updater.js) | `update` | — |
+| [wamsg.js](../plugins/essential/wamsg.js) | `react` `edit` `send` `forward` `retry` `vv` `delete` | — |
+| [warn.js](../plugins/moderation/warn.js) | `warn` `rmwarn` `resetwarn` `setwarnlimit` | — |
+| [welcome.js](../plugins/group/welcome.js) | `welcome` `testwelcome` `goodbye` `testgoodbye` | — |
+| [xasena.js](../plugins/optional/xasena.js) | [Advanced command reference](x-asena.md) including `watchers`, `note`, `privacy`, `groupsetup` and `policy` | Dispatcher and participant hooks |
 
 ## Optional call engine
 

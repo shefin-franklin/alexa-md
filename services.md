@@ -2,7 +2,7 @@
 
 **0.0.1** uses Baileys 7.4.0. Service and media commands load by default. Providers that require credentials still need your own keys. See the [SDK guide and feature switches](docs/classes.md).
 
-This modified version is based on [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md). The readable implementation in [core/private.js](core/private.js) follows the interfaces used by the checked-in callers. It does not include upstream secrets or reproduce undocumented server protocols.
+This modified version is based on [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md). The readable implementation in [lib/services/private.js](lib/services/private.js) follows the interfaces used by the checked-in callers. It does not include upstream secrets or reproduce undocumented server protocols.
 
 ## Run with no private backend
 
@@ -33,7 +33,7 @@ Set these values only for features you use. Service URLs must use HTTPS. Keep al
 
 ## Service reference
 
-Run `node core/private.doc.js` to list all four functions, or `node core/private.doc.js fetchInitialSession` for one entry. Both import paths expose the same CommonJS module.
+Run `node lib/services/private.doc.js` to list all four functions, or `node lib/services/private.doc.js fetchInitialSession` for one entry. Both import paths expose the same CommonJS module.
 
 ## Backend contracts
 

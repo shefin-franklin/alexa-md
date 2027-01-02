@@ -13,11 +13,11 @@ process.env.CALL_REJECT_MESSAGE = "Busy";
 delete process.env.ENABLE_PRIVATE_SERVICES;
 delete process.env.ENABLE_MEDIA_DOWNLOADS;
 
-const { isGroupAdmin } = require("../core/identity");
-const { matches } = require("../core/pipeline/dispatcher");
-const { sameSender } = require("../core/session/features/message-edit");
-const { handleCall, isAllowedCaller } = require("../core/session/features/calls");
-const { createUpdater, isNewerVersion } = require("../core/services/updater");
+const { isGroupAdmin } = require("../lib/utils/identity");
+const { matches } = require("../lib/handlers/dispatcher");
+const { sameSender } = require("../lib/connection/features/message-edit");
+const { handleCall, isAllowedCaller } = require("../lib/connection/features/calls");
+const { createUpdater, isNewerVersion } = require("../lib/services/updater");
 const group = "123@g.us";
 
 test("administration requires an explicit role and a matching JID domain", async () => {
@@ -89,15 +89,15 @@ test("the updater uses Alexa MD, compares prereleases and preserves plugin edits
 });
 
 test("Baileys key store saves before acknowledging, copies bytes, lists, and deletes", async t => {
-  const { initializeDatabase, WhatsappSessionKey } = require("../core/database");
-  const { CustomAuthState } = require("../core/auth");
+  const { initializeDatabase, WhatsappSessionKey } = require("../lib/database/initialize");
+  const { CustomAuthState } = require("../lib/connection/auth");
   await initializeDatabase();
   const auth = new CustomAuthState("fixture");
   await auth.loadSession({ skipBackend: true });
   auth.startFresh();
-  const lib = await require("../core/helpers").loadBaileys();
+  const lib = await require("../lib/utils/helpers").loadBaileys();
   const store = auth.getBaileysKeysInterface();
-  const { buildSocketOptions } = require("../core/session/socket-options");
+  const { buildSocketOptions } = require("../lib/connection/socket-options");
   const options = buildSocketOptions({
     sessionId: auth.sessionId, authState: auth, groupCache: new Map(),
     messageCache: new Map(), inSession: fn => fn(),
@@ -120,7 +120,7 @@ test("Baileys key store saves before acknowledging, copies bytes, lists, and del
 });
 
 test("socket replacement prevents stale events reaching the active session", () => {
-  const { WhatsAppBot } = require("../core/session/bot");
+  const { WhatsAppBot } = require("../lib/connection/bot");
   const old = { ev: new EventEmitter() };
   const bot = { sock: old, inSession: fn => fn() };
   let calls = 0;
@@ -132,8 +132,8 @@ test("socket replacement prevents stale events reaching the active session", () 
 });
 
 test("simultaneous account writes reload independently from SQLite", async () => {
-  const { CustomAuthState } = require("../core/auth");
-  const { initializeDatabase } = require("../core/database");
+  const { CustomAuthState } = require("../lib/connection/auth");
+  const { initializeDatabase } = require("../lib/database/initialize");
   await initializeDatabase();
   const states = ["first", "second"].map(id => new CustomAuthState(id));
   for (const state of states) {

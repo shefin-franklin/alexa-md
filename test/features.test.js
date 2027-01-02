@@ -13,12 +13,12 @@ Object.assign(process.env, {
 delete process.env.ENABLE_PRIVATE_SERVICES;
 delete process.env.ENABLE_MEDIA_DOWNLOADS;
 
-const { commands, commandName } = require("../core/plugins/registry");
-const { callMedia } = require("../core/features");
-const context = require("../core/context");
-const { stickcmd } = require("../core/db/models/schedules");
+const { commands, commandName } = require("../lib/handlers/registry");
+const { callMedia } = require("../lib/utils/features");
+const context = require("../lib/utils/context");
+const { stickcmd } = require("../lib/database/models/schedules");
 
-before(async () => require("../core/plugins/loader").loadAll());
+before(async () => require("../lib/handlers/loader").loadAll());
 
 test("reference startup registers the supported plugins and events", () => {
   const reference = `
@@ -44,7 +44,7 @@ test("reference startup registers the supported plugins and events", () => {
 });
 
 test("removed commands and shortcuts cannot fall through to other plugins", () => {
-  const { resolve } = require("../core/advanced/commands");
+  const { resolve } = require("../lib/handlers/advanced/commands");
   const removed = `
     ai chatbot speak tts find removebg agent agentconfig agenttasks agentmemory agentwatchers
     agentguard agentpersona agentkb ask autodl fb ig insta story tiktok tt pinterest play song
@@ -98,7 +98,7 @@ test("sticker command bindings survive binary IDs, replacement, account changes,
   const account = { accountId: "one" };
   const trigger = async fileSha256 => {
     const env = { stickerPending: true, msg: { message: { stickerMessage: { fileSha256 } } } };
-    await require("../core/pipeline/middleware/sticker-cmd")(env, async () => {});
+    await require("../lib/middleware/sticker-cmd")(env, async () => {});
     return env.text;
   };
   await context.run(account, async () => {
@@ -133,7 +133,7 @@ test("the optional engine installer rejects unexpected files before writing", as
 
 test("the restored sticker command converts a local image into a WebP reply", async t => {
   const Jimp = require("jimp");
-  const file = require("../core/helpers").uniqueTempPath("fixture.png");
+  const file = require("../lib/utils/helpers").uniqueTempPath("fixture.png");
   t.after(() => fs.rm(file, { force: true }));
   await new Jimp(80, 50, 0x2c7081ff).writeAsync(file);
   let sent;
@@ -146,9 +146,12 @@ test("the restored sticker command converts a local image into a WebP reply", as
 });
 
 test("call and voicemail help describe the local greeting in every bundled language", async () => {
-  const directory = path.join(__dirname, "../plugins/utils/lang");
-  for (const filename of await fs.readdir(directory)) {
-    if (!filename.endsWith(".json")) continue;
+  const directory = path.join(__dirname, "../languages");
+  const languages = require("../languages").availableLanguages();
+  assert.deepEqual(languages, (await fs.readdir(directory)).filter(f => f.endsWith(".json")).map(f => f.slice(0, -5)).sort());
+  assert.ok(languages.includes("english"));
+  for (const language of languages) {
+    const filename = language + ".json";
     const { STRINGS } = JSON.parse(await fs.readFile(path.join(directory, filename), "utf8"));
     const { USAGE, HELP, VOICEMAIL_USAGE, VOICEMAIL_HELP } = STRINGS.call;
     assert.doesNotMatch([USAGE, HELP, VOICEMAIL_USAGE, VOICEMAIL_HELP].join("\n"), /gemini|\bai\b|voicemail note|call voice\b/i, filename);

@@ -71,7 +71,7 @@ Use `.watchers add message_contains meeting`, `.watchers list` or `.watchers can
 - Announcements default to off. After obtaining consent, select up to ten chats with `.broadcast join`. Remove one with `.broadcast leave`. Enable `.policy broadcast on`, then use `.broadcast send <text>` and review the confirmation.
 - `.backup` sends a JSON export of selected settings to your own account. Treat it as private because it includes chat and role identifiers. Session credentials, provider keys, notes and conversations are excluded. Back up the database separately.
 
-The implementation lives in [plugins/xasena.js](../plugins/xasena.js) and [core/advanced](../core/advanced). Settings and chat data use the `alexa_features` table with an account and storage key. A single running instance serializes writes for each key. Use one instance per account. Data is stored without additional application encryption.
+The implementation lives in [plugins/optional/xasena.js](../plugins/optional/xasena.js) and [lib/handlers/advanced](../lib/handlers/advanced). Settings and chat data use the `alexa_features` table with an account and storage key. A single running instance serializes writes for each key. Use one instance per account. Data is stored without additional application encryption.
 
 ## Compatibility
 

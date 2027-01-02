@@ -8,7 +8,7 @@ process.env.SESSION = "qr:main";
 process.env.RENDER = "true";
 process.env.USE_SERVER = "true";
 
-const { showRenderQr, clearQr, handleRenderQr } = require("../core/session/render-qr");
+const { showRenderQr, clearQr, handleRenderQr } = require("../dashboard/render-qr");
 
 test("Render QR access is private, rotates the image, and ends with the socket", async (t) => {
   const bot = { sock: {}, sessionId: "local-main" };
@@ -29,7 +29,7 @@ test("Render QR access is private, rotates the image, and ends with the socket",
   assert.equal(showRenderQr(bot, bot.sock, "first QR"), true);
   const key = logs[0].split(" ").pop();
   assert.match(key, /^[\w-]{24}$/);
-  const logsForChat = require("../core/logbuffer");
+  const logsForChat = require("../lib/utils/logbuffer");
   logsForChat._push("out", logs[0]);
   assert.ok(!logsForChat.getLogs("out", 1, {}).text.includes(key));
   const page = await (await fetch(url)).text();

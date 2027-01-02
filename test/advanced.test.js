@@ -9,13 +9,13 @@ Object.assign(process.env, {
   MODE: "private", HANDLERS: ".", ENABLE_PRIVATE_SERVICES: "true", ENABLE_MEDIA_DOWNLOADS: "true",
 });
 
-const { ready } = require("../core/handler");
-const context = require("../core/context");
-const state = require("../core/advanced/state");
-const commands = require("../core/advanced/commands");
-const ops = require("../core/advanced/operations");
-const { permitted } = require("../core/pipeline/dispatcher");
-const { scheduledMessages } = require("../core/db/models/schedules");
+const { ready } = require("../lib/handlers");
+const context = require("../lib/utils/context");
+const state = require("../lib/database/advanced");
+const commands = require("../lib/handlers/advanced/commands");
+const ops = require("../lib/handlers/advanced/operations");
+const { permitted } = require("../lib/handlers/dispatcher");
+const { scheduledMessages } = require("../lib/database/models/schedules");
 const scope = (accountId, fn) => context.run({ sessionId: "local-main", accountId }, fn);
 
 before(async () => { await ready; });
@@ -143,7 +143,7 @@ test("watchers are rate limited and monitoring retains no message body", () => s
   await invoke(m, ".monitor on");
   await invoke(m, ".watchers add message_contains book");
   const env = { sock: m.client, jid: m.jid, text: "private book", type: "conversation" };
-  for (let i = 0; i < 2; i++) await require("../core/advanced/events").incoming(env, await state.read("settings"));
+  for (let i = 0; i < 2; i++) await require("../lib/handlers/advanced/events").incoming(env, await state.read("settings"));
   assert.equal(m.sent.length, 1);
   assert.match(m.sent[0].content.text, /message_contains/);
   const rows = await state.read("monitor:" + m.jid);
@@ -167,7 +167,7 @@ test("clearing a chat requires single-use approval from the same account and cha
 }));
 
 test("text stickers produce real static and animated WebP files", async () => {
-  const { render } = require("../core/advanced/media");
+  const { render } = require("../lib/handlers/advanced/media");
   for (const kind of ["ttp", "attp"]) {
     const data = await render("Hello", kind);
     assert.equal(data.toString("ascii", 8, 12), "WEBP");
@@ -182,7 +182,7 @@ test("dashboard is opt-in, authenticates, hides session keys and requires confir
     inSession: fn => scope("888", fn),
   };
   const manager = { bots: new Map([["a", bot], ["b", { ...bot, sessionId: "hatch-b" }]]) };
-  const server = require("../core/app").createServer(manager);
+  const server = require("../lib/services/app").createServer(manager);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
   const url = "http://127.0.0.1:" + server.address().port + "/admin";
@@ -225,7 +225,7 @@ test("dashboard is opt-in, authenticates, hides session keys and requires confir
 
 test("group presets, channels, communities and business tools use the correct socket methods", () => scope("1010", async () => {
   const m = message();
-  const { preset } = require("../core/advanced/groups");
+  const { preset } = require("../lib/handlers/advanced/groups");
   assert.equal((await preset(m, "recommended")).antilink, true);
   assert.equal((await preset(m, "off")).antispam, false);
   const calls = [];
@@ -241,7 +241,7 @@ test("group presets, channels, communities and business tools use the correct so
 }));
 
 test("live dispatcher separates pinchat from pin and enforces feature policy before a shortcut runs", () => scope("1111", async () => {
-  const { dispatch, queue } = require("../core/pipeline/dispatcher");
+  const { dispatch, queue } = require("../lib/handlers/dispatcher");
   const m = message();
   m.client.readMessages = async () => {};
   const run = async text => {

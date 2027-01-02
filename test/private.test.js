@@ -11,7 +11,7 @@ const axios = require("axios");
 // Exercise the service implementations even when the host has disabled them.
 process.env.ENABLE_PRIVATE_SERVICES = "true";
 process.env.ENABLE_MEDIA_DOWNLOADS = "true";
-const services = require("../core/private");
+const services = require("../lib/services/private");
 
 beforeEach(t => {
   const env = process.env;
@@ -107,7 +107,7 @@ test("animated sticker preserves multiple frames through the plugin wrapper", as
   execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=32x32:r=4",
     "-frames:v", "4", "-loop", "0", input]);
   process.env.SQLITE_PATH = process.env.DATABASE_URL = ":memory:";
-  const { webp2mp4 } = require("../plugins/utils/mediaProcessors");
+  const { webp2mp4 } = require("../lib/utils/mediaProcessors");
   assert.equal(await webp2mp4(input, output, { framerate: 4 }), true);
   const count = execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries",
     "stream=nb_read_frames", "-of", "csv=p=0", output]);
@@ -125,8 +125,8 @@ test("SQLite imports a synthetic backend session but local QR skips retrieval", 
   const request = t.mock.method(axios, "request", async () => ({
     data: { "creds.json": '{"registered":true}', "pre-key-1.json": { data: "fixture" } },
   }));
-  const { CustomAuthState } = require("../core/auth");
-  const { initializeDatabase, WhatsappSession, WhatsappSessionKey } = require("../core/database");
+  const { CustomAuthState } = require("../lib/connection/auth");
+  const { initializeDatabase, WhatsappSession, WhatsappSessionKey } = require("../lib/database/initialize");
   await initializeDatabase();
   await new CustomAuthState("local").loadSession({ skipBackend: true });
   assert.equal(request.mock.callCount(), 0);
@@ -153,8 +153,8 @@ test("concurrent imports share only the pending read and isolate returned data",
 
 test("a second auth flush waits and commits the newest credentials after the first", async t => {
   process.env.SQLITE_PATH = process.env.DATABASE_URL = ":memory:";
-  const { CustomAuthState } = require("../core/auth");
-  const { initializeDatabase, WhatsappSession } = require("../core/database");
+  const { CustomAuthState } = require("../lib/connection/auth");
+  const { initializeDatabase, WhatsappSession } = require("../lib/database/initialize");
   await initializeDatabase();
   const state = new CustomAuthState("sequential");
   const first = Promise.withResolvers();
@@ -179,16 +179,16 @@ test("a second auth flush waits and commits the newest credentials after the fir
 });
 
 test("documented entry point lists the actual services and shares their implementation", () => {
-  assert.equal(require("../core/private.doc"), services);
-  const output = execFileSync(process.execPath, [require.resolve("../core/private.doc")], { encoding: "utf8" });
+  assert.equal(require("../lib/services/private.doc"), services);
+  const output = execFileSync(process.execPath, [require.resolve("../lib/services/private.doc")], { encoding: "utf8" });
   const names = [...output.matchAll(/^(\w+)\(/gm)].map(match => match[1]);
   assert.deepEqual(names.sort(), Object.keys(services).sort());
 });
 
 test("failed scheduled saves retain dirty credentials for the next queued retry", async t => {
   process.env.SQLITE_PATH = process.env.DATABASE_URL = ":memory:";
-  const { CustomAuthState } = require("../core/auth");
-  const { initializeDatabase, WhatsappSession } = require("../core/database");
+  const { CustomAuthState } = require("../lib/connection/auth");
+  const { initializeDatabase, WhatsappSession } = require("../lib/database/initialize");
   await initializeDatabase();
   const state = new CustomAuthState("retry");
   t.mock.method(WhatsappSession, "upsert", async () => { throw new Error("test failure"); }, { times: 1 });
@@ -228,7 +228,7 @@ test("the service summary is host-only and never displays secrets", async t => {
   process.env.SESSION_IMPORT_URL = "https://secret.example.test/import";
   process.env.ANNOUNCEMENT_URL = "http://secret.example.test/";
   const req = t.mock.method(axios, "request", async () => { throw new Error("unexpected request"); });
-  require("../plugins/services");
+  require("../plugins/essential/services");
   const { commands } = require("../main");
   const replies = [];
   async function run(text) {
@@ -241,7 +241,7 @@ test("the service summary is host-only and never displays secrets", async t => {
   await run(".services");
   assert.doesNotMatch(replies[0], /secret/);
   assert.match(replies[0], /invalid HTTPS endpoint/);
-  await require("../core/context").run({ sessionId: "hatch-test" }, async () => {
+  await require("../lib/utils/context").run({ sessionId: "hatch-test" }, async () => {
     await run(".services");
   });
   assert.equal(replies.length, 2);

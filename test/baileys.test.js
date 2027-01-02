@@ -18,7 +18,7 @@ const viewer = "111@s.whatsapp.net";
 const disabled = { code: "FEATURE_DISABLED" };
 
 test("the SDK covers every callable property on an offline Baileys socket exactly once", async t => {
-  const lib = await require("../core/helpers").loadBaileys();
+  const lib = await require("../lib/utils/helpers").loadBaileys();
   const socket = lib.makeWASocket({
     autoConnect: false,
     auth: { creds: lib.initAuthCreds(), keys: { get: async () => ({}), set: async () => {} } },

@@ -1,6 +1,6 @@
 # Alexa MD SDK • 0.0.1
 
-This CommonJS SDK uses Baileys 7.4.0. It lives inside the bot and depends on its configuration, session features and database. Import classes from `lib/classes`. The previous paths under `core/constructors` forward to the same classes.
+This CommonJS SDK uses Baileys 7.4.0. It lives inside the bot and depends on its configuration, session features and database. Import classes from `lib/classes`. For older plugins, see the [import migration guide](reference.md#plugin-paths).
 
 ## Following an incoming message
 
@@ -85,7 +85,7 @@ Module({ on: "video", fromMe: true }, async video => {
 
 Both flags default to enabled when omitted. Set either one to `false` before startup to disable it. When a value is supplied, only the exact string `true` enables it. Restart to apply changes. The restrictions below apply when the corresponding switch is off.
 
-- `ENABLE_PRIVATE_SERVICES` controls the four exports of `core/private.js`. When disabled, the announcement feed stays inert and other calls reject with FEATURE_DISABLED. Backend session import and `.services` stay paused. Local authentication continues to work.
+- `ENABLE_PRIVATE_SERVICES` controls the four exports of `lib/services/private.js`. When disabled, the announcement feed stays inert and other calls reject with FEATURE_DISABLED. Backend session import and `.services` stay paused. Local authentication continues to work.
 - `ENABLE_MEDIA_DOWNLOADS` controls WhatsApp media downloads, shared URL reads, remote thumbnails and converter plugins. Local files and text commands remain available.
 - Third-party plugins with direct network or socket access can perform their own I/O.
 

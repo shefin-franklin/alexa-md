@@ -6,7 +6,8 @@
 !main.js
 !LICENSE
 !NOTICE
-!core/
+!dashboard/
+!languages/
 !lib/
 !plugins/
 !scripts/
@@ -15,5 +16,5 @@
 **/.env*
 **/*.db*
 **/node_modules/
-core/calls/voicecall.rgnk
-core/calls/libmlow.generated.mjs
+lib/connection/calls/voicecall.rgnk
+lib/connection/calls/libmlow.generated.mjs

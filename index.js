@@ -9,10 +9,10 @@ if (fs.existsSync("./config.env")) {
   require("dotenv").config({ path: "./config.env" });
 }
 
-require("./core/logbuffer").install();
+require("./lib/utils/logbuffer").install();
 
 const { logger } = require("./config");
-const { boot } = require("./core/app");
+const { boot } = require("./lib/services/app");
 
 if (require.main === module) {
   boot().catch((error) => {

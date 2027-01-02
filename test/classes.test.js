@@ -9,10 +9,10 @@ process.env.ENABLE_PRIVATE_SERVICES = "false";
 process.env.ENABLE_MEDIA_DOWNLOADS = "false";
 
 const sdk = require("../lib/classes");
-const { isBot } = require("../core/identity");
-const { normalize, extractText } = require("../core/pipeline/normalize");
-const { matches, runCommand } = require("../core/pipeline/dispatcher");
-const { Module, commands, commandName } = require("../core/plugins/registry");
+const { isBot } = require("../lib/utils/identity");
+const { normalize, extractText } = require("../lib/handlers/normalize");
+const { matches, runCommand } = require("../lib/handlers/dispatcher");
+const { Module, commands, commandName } = require("../lib/handlers/registry");
 
 const socket = () => ({ user: { id: "123:4@s.whatsapp.net", lid: "999:1@lid" } });
 function envelope(message, sock = socket()) {
@@ -21,18 +21,20 @@ function envelope(message, sock = socket()) {
 }
 
 test("Baileys loads and generates a text message offline", async () => {
-  const { bindings, ready } = require("../core/session/baileys");
+  const { bindings, ready } = require("../lib/connection/baileys");
   await ready;
   assert.equal(typeof bindings.makeWASocket, "function");
-  const b = await require("../core/helpers").loadBaileys();
+  const b = await require("../lib/utils/helpers").loadBaileys();
   assert.equal(b.initAuthCreds().registered, false);
   const content = await b.generateWAMessageContent({ text: "hello" }, {});
   assert.equal(content.extendedTextMessage.text, "hello");
 });
 
-test("legacy imports and plugin storage stay scoped to the socket", () => {
-  assert.equal(require("../core/constructors/message"), sdk.Message);
-  assert.equal(require("../core/constructors"), sdk);
+test("SDK exports match individual classes and plugin storage stays scoped to the socket", () => {
+  assert.equal(require("../lib/classes/Message"), sdk.Message);
+  assert.equal(require("../lib/classes/Base"), sdk.Base);
+  assert.equal(require("../lib/classes/ReplyMessage"), sdk.ReplyMessage);
+  assert.equal(require("../main").commands, commands);
   const sock = socket();
   const base = new sdk.Base(sock);
   base.storage("one").set("value", 7);
@@ -105,7 +107,7 @@ test("media event handlers receive the correct class and honor patterns", async 
 });
 
 test("paused private services keep an inert announcement feed", async () => {
-  for (const [name, fn] of Object.entries(require("../core/private"))) {
+  for (const [name, fn] of Object.entries(require("../lib/services/private"))) {
     if (name === "createAnnouncementFeed") {
       const feed = fn({});
       feed.refresh();
@@ -115,12 +117,12 @@ test("paused private services keep an inert announcement feed", async () => {
 });
 
 test("explicit off switches keep ordinary commands and skip paused commands", async () => {
-  await require("../core/plugins/loader").loadAll();
+  await require("../lib/handlers/loader").loadAll();
   const names = commands.map(c => commandName(c));
   assert.ok(names.includes("callreject"));
-  if (!require("../core/features").callMedia) {
+  if (!require("../lib/utils/features").callMedia) {
     assert.ok(names.includes("call") && names.includes("voicemail"));
-    assert.equal(await require("../core/calls/media").available(), false);
+    assert.equal(await require("../lib/connection/calls/media").available(), false);
   }
   for (const name of ["ping", "stickcmd", "menu"]) assert.ok(names.includes(name), name);
   for (const name of ["services", "speak", "tts", "vv", "setimage", "pp", "gpp", "ytmp3", "find"]) {
@@ -136,7 +138,7 @@ test("remote media stops before I/O and local replies still work", async t => {
   const m = new sdk.Message(sock, msg);
   const url = "https://example.invalid/media.png";
   for (const task of [() => m.getThumb(url), () => m.send({ url }, "image"),
-    () => require("../core/net").getBuffer(url)]) {
+    () => require("../lib/utils/net").getBuffer(url)]) {
     await assert.rejects(task(), { code: "FEATURE_DISABLED" });
   }
   assert.equal(fetch.mock.callCount(), 0);

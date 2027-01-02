@@ -1,5 +1,5 @@
 node_modules/
 *.db
 *.env
-core/calls/voicecall.rgnk
-core/calls/libmlow.generated.mjs
+lib/connection/calls/voicecall.rgnk
+lib/connection/calls/libmlow.generated.mjs

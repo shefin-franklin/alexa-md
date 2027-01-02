@@ -55,7 +55,7 @@ async function install(directory, get = download) {
 
 module.exports = { install };
 if (require.main === module) {
-  install(path.resolve(__dirname, "../core/calls")).then(() => {
+  install(path.resolve(__dirname, "../lib/connection/calls")).then(() => {
     console.log(`Verified Raganork call media at ${revision}. Restart Alexa MD to use it.`);
   }).catch(error => {
     console.error(error.message, error.cause?.message || "");

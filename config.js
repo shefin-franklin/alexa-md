@@ -5,10 +5,10 @@
 
 const P = require("pino");
 const fs = require("fs");
-const schema = require("./core/config/schema");
-const store = require("./core/config/store");
+const schema = require("./lib/utils/config/schema");
+const store = require("./lib/utils/config/store");
 
-const platform = require("./core/platform").current();
+const platform = require("./lib/utils/platform").current();
 const { isVPS, isHeroku, isKoyeb, isRailway } = platform;
 
 // error+ goes to stderr so pm2's error log (and .log) carries it
@@ -26,7 +26,7 @@ const baileysLogger = P({ level: process.env.BAILEYS_LOG_LEVEL || "silent" });
 
 const VERSION = require("./package.json").version;
 const DEBUG = store.fromEnv("DEBUG");
-const { sequelize, DATABASE_URL } = require("./core/db");
+const { sequelize, DATABASE_URL } = require("./lib/database");
 
 const SESSION_STRING = process.env.SESSION || process.env.SESSION_ID;
 
@@ -72,7 +72,7 @@ for (const entry of sessionEntries) {
 const SESSION = sessionEntries.map((entry) => entry.id);
 const LOCAL_SESSIONS = Object.keys(LOGIN_METHODS);
 
-const settingsMenu = require("./core/config/catalog").legacySettingsMenu();
+const settingsMenu = require("./lib/utils/config/catalog").legacySettingsMenu();
 
 const envValues = {};
 for (const [key, entry] of schema.schema) {

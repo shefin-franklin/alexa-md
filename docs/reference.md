@@ -23,13 +23,13 @@ For an existing deployment, keep the current session names and database configur
 
 | Step | Files and responsibilities |
 | --- | --- |
-| Start | [index.js](../index.js) and [core/app.js](../core/app.js) initialize the database, session manager and web server. |
-| Connect | [core/session](../core/session) manages Baileys sockets and reconnects. [core/auth.js](../core/auth.js) reads and saves authentication state. |
-| Receive | [events.js](../core/session/events.js) passes incoming messages to [handler.js](../core/handler.js). |
-| Prepare | [core/pipeline](../core/pipeline) normalizes messages, checks the blocklist and spam rules, and resolves sticker bindings. |
-| Dispatch | [dispatcher.js](../core/pipeline/dispatcher.js) resolves aliases, checks permissions, and queues commands per chat and account. |
+| Start | [index.js](../index.js) and [lib/services/app.js](../lib/services/app.js) initialize the database, session manager and web server. |
+| Connect | [lib/connection](../lib/connection) manages Baileys sockets and reconnects. [lib/connection/auth.js](../lib/connection/auth.js) reads and saves authentication state. |
+| Receive | [events.js](../lib/connection/events.js) passes incoming messages to [handlers/index.js](../lib/handlers/index.js). |
+| Prepare | [The pipeline](../lib/handlers/pipeline.js) normalizes messages and runs [middleware](../lib/middleware) for the blocklist, spam rules and sticker bindings. |
+| Dispatch | [dispatcher.js](../lib/handlers/dispatcher.js) resolves aliases, checks permissions, and queues commands per chat and account. |
 | Reply | [lib/classes](../lib/classes) wraps WhatsApp messages and replies. A [plugin](../plugins) handles a matching command. |
-| Persist | [core/db](../core/db) and [core/advanced/state.js](../core/advanced/state.js) store account settings and chat data. |
+| Persist | [lib/database](../lib/database) and [lib/database/advanced.js](../lib/database/advanced.js) store account settings and chat data. |
 
 ## Add a command
 
@@ -55,6 +55,28 @@ Module({
 Restart the bot and send `.hello Alex`. The response should be `Hello, Alex!`. The registry adds the configured prefix. The optional capture holds the name, and the end anchor prevents matches such as `.helloworld`. The `fromMe` flag permits owners and sudo users. For an action limited to the linked account, also check `message.fromMe` inside the handler.
 
 To extend the bot, begin with [the plugin index](features.md), [SDK guide](classes.md) and [advanced commands](x-asena.md). Only install code you trust. Plugins execute with the bot process’s privileges.
+
+## Plugin paths
+
+The [loader](../lib/handlers/plugin-files.js) reads JavaScript files directly under `plugins/` and in the six categories. The `optional` folder loads by default. The loader sorts filenames across all categories to preserve registration order. Keep filenames unique and reserve [bundled names](../lib/handlers/builtin.json) for their original plugins.
+
+Installed plugins stay in `plugins/` and can keep using `require("../main")`. A plugin inside a category uses `require("../../main")`. Update older plugins that import internal files using the paths below. These examples assume a file directly under `plugins/`.
+
+| Previous import | Current import |
+| --- | --- |
+| `../core/constructors` | `../lib/classes` |
+| `../core/constructors/message` | `../lib/classes/Message` |
+| `../core/constructors/reply-message` | `../lib/classes/ReplyMessage` |
+| `../core/bot` | `../lib/connection/bot` |
+| `../core/manager` | `../lib/connection/manager` |
+| `./utils` | `../lib/utils` |
+| `./utils/lang` | `../languages` |
+| `./utils/db/functions` | `../lib/database/functions` |
+| `./utils/db/cache` | `../lib/cache/database` |
+| `./utils/db/models` | `../lib/database/models/group` |
+| `./utils/db/schedulers` | `../lib/database/models/schedules` |
+| `./utils/render-api` | `../lib/services/render-api` |
+| `./sql/plugin` | `../lib/database/models/plugin` |
 
 ## Upgrading from the previous build
 

@@ -3,10 +3,9 @@
 // Part of Raganork-MD, free software under version 3 of the GNU General Public
 // License with additional terms. See the LICENSE and NOTICE files.
 
-// command registry lives in core/plugins/registry.js. this file is kept because
-// every plugin (including third-party ones) does require("../main").
-const { Module, commands } = require("./core/plugins/registry");
-const { UserError } = require("./core/pipeline/errors");
+// Public entry point for installed plugins that use require("../main").
+const { Module, commands } = require("./lib/handlers/registry");
+const { UserError } = require("./lib/handlers/errors");
 
 module.exports = {
   Module,

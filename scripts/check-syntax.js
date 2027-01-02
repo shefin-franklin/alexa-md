@@ -17,7 +17,7 @@ function check(file) {
 for (const entry of fs.readdirSync(".", { withFileTypes: true })) {
   if (entry.isFile()) check(entry.name);
 }
-for (const folder of ["core", "lib", "plugins", "scripts", "test"]) {
+for (const folder of ["dashboard", "languages", "lib", "plugins", "scripts", "test"]) {
   for (const file of fs.readdirSync(folder, { recursive: true })) check(path.join(folder, file));
 }
 console.log(`Checked ${checked} source files`);
