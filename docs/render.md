@@ -18,9 +18,13 @@ To pair without scanning, open the web service's **Environment** settings. Set `
 
 Render checks out the selected repository and builds its [Dockerfile](../Dockerfile). The service starts one Node process with `node index.js`. Render manages the process and provides `PORT`. The Blueprint creates `alexa-md-db` and passes its internal connection string to `DATABASE_URL`. External database access is disabled. No database password belongs in Git.
 
-Render deploys commits to `main`. The bot's own updater is disabled. `RENDER_API_KEY` is only used for bot-initiated redeploys. Private services and media downloads stay off. The bot runs in private mode.
+Render deploys commits to `main`. The bot's own updater is disabled. `RENDER_API_KEY` is only used for bot-initiated redeploys. Service and media commands load in private mode. Some commands require [provider settings](../services.md).
 
 ## Existing installation
+
+If commands such as `.sticker`, `.tts` or `.services` are missing, check **Environment** on your existing service. Set both `ENABLE_PRIVATE_SERVICES=true` and `ENABLE_MEDIA_DOWNLOADS=true` and deploy the latest commit. Keep `SESSION` and `DATABASE_URL` unchanged. Confirm with `.list` and `.services` from the host account.
+
+The [optional call engine](features.md#optional-call-engine) requires a new Docker build with `INSTALL_CALL_MEDIA=true`. Leave it unset for the standard image.
 
 A new database starts empty. To keep an existing account, back up the database, keep its `DATABASE_URL` and preserve the exact `SESSION` names in your existing service. Do not apply the fresh-install defaults over an existing session list. The bot can remove sessions no longer listed. Stop the old instance before running a replacement against the same database.
 

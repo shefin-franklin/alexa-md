@@ -19,6 +19,17 @@ const { setVar, delVar } = require("./manage");
 const { getString } = require("./utils/lang");
 const { saveMedia, deleteMedia, mediaRef } = require("../core/db/models/media");
 const Lang = getString("call");
+const { callMedia } = require("../core/features");
+const missingEngine = () => p("Live calls and voicemail need the optional call engine. Use {p}call link audio or {p}call link video to make a WhatsApp link.");
+
+async function sendCallLink(message, arg) {
+  const match = arg.match(/^link(?:\s+(audio|voice|video))?$/i);
+  if (!match) return message.sendReply(p("Use {p}call link audio or {p}call link video."));
+  const video = match[1]?.toLowerCase() === "video";
+  const token = await message.client.createCallLink(video ? "video" : "audio");
+  if (!token) return message.sendReply("WhatsApp did not return a call link. Try again later.");
+  return message.sendReply(`https://call.whatsapp.com/${video ? "video" : "voice"}/${encodeURIComponent(token)}`);
+}
 
 const MAX_RECORD_BYTES = 10 * 60 * audio.SAMPLE_RATE * 2;
 const MAX_VIDEO_BYTES = 32 * 1024 * 1024;
@@ -153,14 +164,18 @@ Module(
   },
   async (message, match) => {
     const arg = (match[1] || "").trim();
+    if (/^link(?:\s|$)/i.test(arg)) return sendCallLink(message, arg);
     const voice = arg.match(/^voice(?:\s+(.*))?$/is);
     if (voice) return await changeVoice(message, voice[1]?.trim() || "");
 
+    if (/^help$/i.test(arg) || (!arg && !message.reply_message)) {
+      const links = p("{p}call link audio | video");
+      return message.sendReply([links, voiceHelp(Lang.HELP), !callMedia && missingEngine()].filter(Boolean).join("\n\n"));
+    }
+    if (!callMedia) return message.sendReply(missingEngine());
     const bot = context.current()?.bot;
     if (!bot) return;
     const manager = callsFor(bot);
-
-    if (/^help$/i.test(arg)) return await message.sendReply(voiceHelp(Lang.HELP));
 
     if (/^(end|stop|hangup)$/i.test(arg)) {
       const calls = manager.active();
@@ -170,7 +185,6 @@ Module(
     }
 
     if (!(await manager.available())) return await message.sendReply(Lang.UNAVAILABLE);
-    if (!arg && !message.reply_message) return await message.sendReply(voiceHelp(Lang.HELP));
 
     const ai = arg.match(/^(.*?)(?:^|\s)ai(?:\s+(.*))?$/is);
     const target = pickTarget(message, ai ? ai[1] : arg);
@@ -393,17 +407,23 @@ Module(
     const value = rest.join(" ").trim();
     const say = (text, ...args) => message.sendReply(p(text.format(...args)));
 
+    const enables = action.toLowerCase() === "on" ||
+      (action.toLowerCase() === "ai" && value.toLowerCase() === "on");
+    if (enables) {
+      if (!callMedia) return message.sendReply(missingEngine());
+      if (!(await require("../core/calls/media").available())) return message.sendReply(Lang.UNAVAILABLE);
+    }
     switch (action.toLowerCase()) {
       case "":
         return await message.sendReply(voiceHelp(
           Lang.VOICEMAIL_HELP,
-          status(config.CALL_VOICEMAIL === true),
+          callMedia ? status(config.CALL_VOICEMAIL === true) : missingEngine(),
           config.CALL_VOICEMAIL_DELAY || "15",
           config.CALL_VOICEMAIL_SECONDS || "60",
           /^(https?:|media:)/i.test(config.CALL_VOICEMAIL_GREETING || "")
             ? Lang.VOICEMAIL_GREETING_AUDIO
             : config.CALL_VOICEMAIL_GREETING || Lang.VOICEMAIL_GREETING,
-          status(config.CALL_VOICEMAIL_AI === true),
+          status(callMedia && config.CALL_VOICEMAIL_AI === true),
           voicemailExcluded().length,
         ));
       case "voice":

@@ -81,11 +81,11 @@ Module({ on: "video", fromMe: true }, async video => {
 });
 ```
 
-## Temporary switches
+## Feature switches
 
-Both flags default to false. Set the exact value `true` in the environment before startup and restart to enable a feature.
+Both flags default to enabled when omitted. Set either one to `false` before startup to disable it. When a value is supplied, only the exact string `true` enables it. Restart to apply changes. The restrictions below apply when the corresponding switch is off.
 
-- `ENABLE_PRIVATE_SERVICES` controls the 19 exports of core/private.js. The disabled announcement feed is inert. Other calls reject with FEATURE_DISABLED. Backend session import, service commands and AI call screening stay paused. Local authentication continues to work.
+- `ENABLE_PRIVATE_SERVICES` controls the 19 exports of `core/private.js`. The disabled announcement feed is inert. Other calls reject with FEATURE_DISABLED. Backend session import, service commands and AI call screening stay paused. Local authentication continues to work.
 - `ENABLE_MEDIA_DOWNLOADS` controls SDK downloads, shared URL buffer reads, remote thumbnails and the download, converter and automatic media plugins. The SDK also pauses standalone download helpers and remote uploads that require fetching the source media. The menu falls back to a local image. A voicemail greeting that requires remote audio can fall back to a beep. Metadata, local files and text commands remain available.
 - Social and automatic download plugins need both switches. These checks apply to the bundled paths. Third-party plugins with direct network or socket access can perform their own I/O.
 

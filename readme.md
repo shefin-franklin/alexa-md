@@ -1,6 +1,6 @@
 # Alexa MD
 
-**0.0.1** uses Baileys 7.4.0. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md) and [full Baileys method index](docs/baileys.md).
+**0.0.1** uses Baileys 7.4.0. Service and media commands load by default. Providers that require credentials still need your own keys. See the [SDK guide and feature switches](docs/classes.md) and [full Baileys method index](docs/baileys.md).
 
 A modified version of [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md) with a [readable service layer](services.md).
 
@@ -11,6 +11,8 @@ This checkout contains readable bot source under the existing GPL terms and reta
 The [7.4.0 upgrade notes](docs/upgrade.md) cover the SDK, storage and optional call media.
 
 ## Features
+
+See the [plugin and command guide](docs/features.md) for the complete list and setup requirements.
 
 - Call notifications, rejection and link creation. Live media and voicemail require separate components.
 - [Service commands](services.md#chat-commands) including `.services`, `.speak voices` and `.speak {Kore} Hello`
@@ -301,12 +303,12 @@ Default prefix: `.`
 - `.hatch` – Link another number as a new bot
 - `.install <url>` – Install a plugin
 - `.restart` – Restart bot (sudo only)
-- `.shutdown` – Stop bot (sudo only)
+- `.services` – Check local feature settings (host owner only)
 - `.mem` – Show memory usage (sudo only)
 
 ## Calls
 
-`.callreject` works with the standard Baileys socket. The source distribution leaves out the two precompiled media files that had no corresponding build sources in this repository. Without them, `.call` and `.voicemail` are unavailable. The following commands describe installations with a compatible local media engine.
+Use `.call link audio`, `.call link video`, `.call voice` and `.callreject` with the standard installation. Direct calls, AI screening and voicemail require the [optional call engine](docs/features.md#optional-call-engine). Get consent from participants before recording or sending audio to a provider.
 
 - `.call <number>` calls someone and records their side; reply to an audio or video to play it to them.
 - `.call <number> ai <what to say or ask>` lets an AI make the call and report back. `.call voice` picks its voice.

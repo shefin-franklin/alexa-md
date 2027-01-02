@@ -55,6 +55,8 @@ function serviceStatus({ geminiKey = process.env.GEMINI_API_KEY } = {}) {
   return {
     "Session import": configuredUrl("SESSION_IMPORT_URL", "off"),
     Announcements: configuredUrl("ANNOUNCEMENT_URL", "off"),
+    "Call media": features.callMedia ? "installed" : "not installed (call links only)",
+    "Media downloads": features.mediaDownloads ? "enabled" : "off",
     "Gemini Live": geminiKey ? "key set" : "key missing",
     "Gemini speech": env.GEMINI_TTS_KEY || geminiKey ? "key set" : "key missing",
     "Basic speech": !env.SPEECH_KEY ? "Google" :

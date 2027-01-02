@@ -33,6 +33,6 @@ services:
       - key: AUTO_UPDATE
         value: "false"
       - key: ENABLE_PRIVATE_SERVICES
-        value: "false"
+        value: "true"
       - key: ENABLE_MEDIA_DOWNLOADS
-        value: "false"
+        value: "true"

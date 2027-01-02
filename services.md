@@ -1,6 +1,6 @@
 # Alexa MD service layer
 
-**0.0.1** uses Baileys 7.4.0. Private services and media downloads are paused by default. See the [SDK guide and feature switches](docs/classes.md).
+**0.0.1** uses Baileys 7.4.0. Service and media commands load by default. Providers that require credentials still need your own keys. See the [SDK guide and feature switches](docs/classes.md).
 
 This modified version is based on [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md). The readable implementation in [core/private.js](core/private.js) follows the interfaces used by the checked-in callers. It does not include upstream secrets or reproduce undocumented server protocols.
 

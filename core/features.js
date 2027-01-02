@@ -2,11 +2,13 @@
 
 const { UserError } = require("./pipeline/errors");
 
-// Opt in at process startup. Credentials alone must never activate a paused feature.
-const privateServices = process.env.ENABLE_PRIVATE_SERVICES === "true";
-const mediaDownloads = process.env.ENABLE_MEDIA_DOWNLOADS === "true";
+// Bundled commands are available on a fresh install. An explicit setting
+// still needs to be true, so a typo never reactivates a disabled feature.
+const enabled = value => value === undefined || value === "true";
+const privateServices = enabled(process.env.ENABLE_PRIVATE_SERVICES);
+const mediaDownloads = enabled(process.env.ENABLE_MEDIA_DOWNLOADS);
 
-// The optional call engine requires separate local builds of both codecs.
+// Both files must be present before the optional call worker can run.
 const callMedia = ["voicecall.rgnk", "libmlow.generated.mjs"].every(file =>
   require("node:fs").existsSync(require("node:path").join(__dirname, "calls", file))
 );

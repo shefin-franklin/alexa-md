@@ -57,7 +57,7 @@ function tConvert(time) {
 }
 
 async function extractData(message) {
-  return message.quoted.message.stickerMessage.fileSha256.toString();
+  return message.quoted?.message?.stickerMessage?.fileSha256;
 }
 Module(
   {

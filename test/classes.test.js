@@ -5,8 +5,8 @@ const assert = require("node:assert/strict");
 process.env.SQLITE_PATH = process.env.DATABASE_URL = ":memory:";
 process.env.SESSION = "qr";
 process.env.AUTO_UPDATE = "false";
-delete process.env.ENABLE_PRIVATE_SERVICES;
-delete process.env.ENABLE_MEDIA_DOWNLOADS;
+process.env.ENABLE_PRIVATE_SERVICES = "false";
+process.env.ENABLE_MEDIA_DOWNLOADS = "false";
 
 const sdk = require("../lib/classes");
 const { isBot } = require("../core/identity");
@@ -114,12 +114,12 @@ test("paused private services keep an inert announcement feed", async () => {
   }
 });
 
-test("default plugin load keeps ordinary commands and skips paused commands", async () => {
+test("explicit off switches keep ordinary commands and skip paused commands", async () => {
   await require("../core/plugins/loader").loadAll();
   const names = commands.map(c => commandName(c));
   assert.ok(names.includes("callreject"));
   if (!require("../core/features").callMedia) {
-    assert.ok(!names.includes("call") && !names.includes("voicemail"));
+    assert.ok(names.includes("call") && names.includes("voicemail"));
     assert.equal(await require("../core/calls/media").available(), false);
   }
   for (const name of ["ping", "stickcmd", "menu"]) assert.ok(names.includes(name), name);

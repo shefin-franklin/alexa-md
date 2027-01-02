@@ -14,9 +14,9 @@ The existing per-key database layout remains in use. Baileys owns transaction is
 
 ## Optional features
 
-Private services and media downloads remain disabled by default. The checked-in JavaScript includes the readable service implementations. Some optional integrations use external providers and require separate credentials.
+Service and media commands now load by default. Existing deployments with explicit `ENABLE_PRIVATE_SERVICES=false` or `ENABLE_MEDIA_DOWNLOADS=false` keep those restrictions until the settings change. The checked-in JavaScript includes the readable service implementations. Some optional integrations use external providers and require separate credentials.
 
-The previous distribution included a compressed Go WebAssembly call engine (`core/calls/voicecall.rgnk`) and a generated codec module (`core/calls/libmlow.generated.mjs`). The repository did not contain corresponding build sources. The new checkout and Docker image exclude both, and no automatic download replaces them. An existing installation with both compatible local files can still use the worker interface. Both paths are ignored by Git and Docker. The worker executes code, so use only trusted local builds. A source-only install supports call events, rejection and links. It cannot carry live audio or video, answer voicemail or make AI calls.
+The default checkout and image contain no prebuilt call components. [Call engine setup](features.md#optional-call-engine) describes the separate installer and Docker build option. Both use the same pinned upstream version. Call links and rejection work without the engine.
 
 Automatic updates default to off. The updater checks `origin/main`, respects tracked plugin edits during ordinary updates and uses fast-forward merges. The explicit force option can discard edits. Keep custom changes in version control.
 

@@ -106,25 +106,46 @@ const StickyCmdDB = sequelize.define("stickcmd", {
 
 const stickcmdList = cachedList(() => StickyCmdDB.findAll());
 
+// Buffer.toString() used to turn binary sticker hashes into lossy UTF-8.
+// Preserve legacy lookups but only write printable, byte-exact identifiers.
+function stickerFiles(hash) {
+  if (typeof hash === "string") return hash ? [hash] : [];
+  if (!(hash instanceof Uint8Array) || hash.length !== 32) return [];
+  const bytes = Buffer.from(hash);
+  const legacy = bytes.toString("utf8");
+  const keys = ["sha256:" + bytes.toString("base64"), Array.from(bytes).join(",")];
+  if (!legacy.includes("\0")) keys.push(legacy);
+  return keys;
+}
+
 const stickcmd = {
+  async lookup(hash) {
+    const keys = stickerFiles(hash);
+    if (!keys.length) return null;
+    const rows = await stickcmdList();
+    for (const key of keys) {
+      const found = rows.find(row => row.file === key);
+      if (found) return found.command;
+    }
+    return null;
+  },
   async get() {
     return await stickcmdList();
   },
   async set(commandName, fileContent) {
-    const existingRecord = await StickyCmdDB.findOne({
-      where: { file: fileContent },
-    });
-    if (existingRecord) {
-      await existingRecord.destroy();
-    }
-    await StickyCmdDB.create({ command: commandName, file: fileContent });
+    const files = stickerFiles(fileContent);
+    if (!files.length) throw new TypeError("Missing sticker hash");
+    const existingRecord = await StickyCmdDB.findOne({ where: { file: files } });
+    const values = { command: commandName, file: files[0] };
+    if (existingRecord) await existingRecord.update(values);
+    else await StickyCmdDB.create(values);
     stickcmdList.invalidate();
     return true;
   },
   async delete(identifier, type = "file") {
     const whereClause =
       type === "file"
-        ? { file: identifier }
+        ? { file: stickerFiles(identifier) }
         : type === "command"
         ? { command: identifier }
         : null;

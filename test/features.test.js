@@ -1,0 +1,136 @@
+"use strict";
+
+const { test, before } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+
+Object.assign(process.env, {
+  DATABASE_URL: ":memory:", SQLITE_PATH: ":memory:", SESSION: "qr:main",
+  MODE: "private", HANDLERS: ".", AUTO_UPDATE: "false", LANGUAGE: "english",
+});
+delete process.env.SPEECH_KEY;
+delete process.env.ENABLE_PRIVATE_SERVICES;
+delete process.env.ENABLE_MEDIA_DOWNLOADS;
+
+const { commands, commandName } = require("../core/plugins/registry");
+const { callMedia } = require("../core/features");
+const context = require("../core/context");
+const { stickcmd } = require("../core/db/models/schedules");
+
+before(async () => require("../core/plugins/loader").loadAll());
+
+test("default startup includes every bundled Raganork 7.5.21 command and event", () => {
+  // Names from the plugin registry at souravkl11/raganork-md@9de60fd.
+  const upstream = `
+    add adminaccess afk age ai alias alive allvar antibot antidelete antidemote antifake antilink
+    antipromote antispam antistatus antiword autodl automute autostatus autounmute autovv avmix bass
+    black block call callreject cancel chatbot circle clear cntd common compress delete delfilter
+    delsudo delvar demote diff disablegroup disappear doc edit enablegroup fancy fb filter find flip
+    forward games gdesc getjids getmute getstick getsudo getvar gif glock gname goodbye gpp gstatus
+    gunlock hatch ig img inactive info insta install interp invite jid join kick language leave list log
+    mem mention menu mode mp3 mp4 msgs mute pdf pdm photo ping pinterest platform play plugin pp promote
+    pupdate quoted react reboot reload remove requests resetwarn resize restart retry revoke rmwarn
+    rotate schedule send setalive setenv setimage setinfo setname setowner setsudo settings setvar
+    setwarnlimit slow song sped spoiler spotify square stickcmd sticker stickeraudio story tag take
+    testalive testfilter testgoodbye testwelcome tiktok toggle trim tts unblock unmute unstick update
+    upload uptime url users video vmix voicemail vv warn welcome yta ytlogin ytlogout yts ytv zap
+  `.trim().split(/\s+/);
+  const names = commands.filter(cmd => cmd.pattern).map(commandName);
+  assert.equal(upstream.length, 166);
+  for (const name of [...upstream, "services", "speak"]) {
+    assert.ok(names.includes(name), "missing command " + name);
+  }
+  for (const [event, count] of Object.entries({ text: 8, message: 3, "group-update": 1 })) {
+    assert.ok(commands.filter(cmd => cmd.on === event).length >= count, event);
+  }
+});
+
+async function run(name, text, message = {}) {
+  const cmd = commands.find(c => commandName(c) === name);
+  const match = cmd.pattern.exec(text);
+  assert.ok(match, name);
+  assert.equal(cmd.fromMe, true);
+  let result;
+  await cmd.function({ sendReply: value => { result = value; }, ...message }, match);
+  return result;
+}
+
+test("links work without live call media and malformed link commands never dial", async () => {
+  const types = [];
+  const client = { createCallLink: async type => { types.push(type); return "fixture"; } };
+  assert.equal(await run("call", ".call link audio", { client }), "https://call.whatsapp.com/voice/fixture");
+  assert.equal(await run("call", ".call link video", { client }), "https://call.whatsapp.com/video/fixture");
+  assert.match(await run("call", ".call link bad", { client }), /Use .call link/);
+  assert.deepEqual(types, ["audio", "video"]);
+  assert.match(await run("call", ".call help"), /call link/);
+  if (!callMedia) {
+    for (const [name, text] of [["call", ".call 12345678"], ["voicemail", ".voicemail on"], ["voicemail", ".voicemail ai on"]]) {
+      assert.match(await run(name, text), /optional call engine/);
+    }
+  }
+});
+
+test("sticker command bindings survive binary IDs, replacement, account changes, and removal", async () => {
+  const hash = Buffer.alloc(32, 255);
+  hash[1] = 0;
+  const message = {
+    quoted: { message: { stickerMessage: { fileSha256: hash } } },
+    reply_message: { sticker: true },
+    client: { sendMessage: async () => {} },
+  };
+  const account = { accountId: "one" };
+  const trigger = async fileSha256 => {
+    const env = { stickerPending: true, msg: { message: { stickerMessage: { fileSha256 } } } };
+    await require("../core/pipeline/middleware/sticker-cmd")(env, async () => {});
+    return env.text;
+  };
+  await context.run(account, async () => {
+    await run("stickcmd", ".stickcmd .ping", message);
+    assert.equal(await trigger(new Uint8Array(hash)), ".ping");
+    assert.match((await stickcmd.get())[0].file, /^sha256:/);
+    assert.equal(await trigger(), undefined);
+    await run("stickcmd", ".stickcmd .menu", message);
+    assert.equal(await trigger(hash), ".menu");
+    assert.equal(await context.run({ accountId: "two" }, () => trigger(hash)), undefined);
+    await run("unstick", ".unstick", message);
+    assert.equal(await trigger(hash), undefined);
+    const legacy = Buffer.alloc(32, 65);
+    await stickcmd.set(".ping", legacy.toString());
+    assert.equal(await trigger(legacy), ".ping");
+    await stickcmd.delete(legacy);
+    assert.equal(await trigger(legacy), undefined);
+  });
+});
+
+test("the optional engine installer rejects unexpected files before writing", async t => {
+  const { install } = require("../scripts/install-call-media");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "alexa-engine-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  await assert.rejects(install(dir, async (_, length) => Buffer.alloc(length)), /Unexpected download/);
+  assert.deepEqual(await fs.readdir(dir), []);
+  const local = path.join(dir, "voicecall.rgnk");
+  await fs.writeFile(local, "local build");
+  await assert.rejects(install(dir, () => assert.fail("unexpected request")), /Unexpected local/);
+  assert.equal(await fs.readFile(local, "utf8"), "local build");
+});
+
+test("the restored sticker command converts a local image into a WebP reply", async t => {
+  const Jimp = require("jimp");
+  const file = require("../core/helpers").uniqueTempPath("fixture.png");
+  t.after(() => fs.rm(file, { force: true }));
+  await new Jimp(80, 50, 0x2c7081ff).writeAsync(file);
+  let sent;
+  await run("sticker", ".sticker", {
+    reply_message: { image: true, download: async () => file },
+    sendMessage: (buffer, type) => { sent = { buffer, type }; },
+  });
+  assert.equal(sent.type, "sticker");
+  assert.equal(sent.buffer.toString("ascii", 8, 12), "WEBP");
+});
+
+test("basic speech and Gemini voice lists require no account or API call", async () => {
+  assert.match(await run("tts", ".tts voices"), /English/i);
+  assert.match(await run("speak", ".speak voices"), /Kore/);
+});

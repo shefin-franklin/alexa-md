@@ -9,5 +9,11 @@ RUN --mount=type=secret,id=build_ca \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
     yarn install --frozen-lockfile --non-interactive
 COPY . .
-RUN mkdir -p temp && npm run build
+ARG INSTALL_CALL_MEDIA=false
+RUN --mount=type=secret,id=build_ca \
+    mkdir -p temp && npm run build && \
+    if [ "$INSTALL_CALL_MEDIA" = "true" ]; then \
+      if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
+      NODE_USE_ENV_PROXY=1 node scripts/install-call-media.js; \
+    fi
 CMD ["npm", "start"]

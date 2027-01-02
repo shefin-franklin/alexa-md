@@ -37,12 +37,11 @@ class MediaEngine extends EventEmitter {
             resolve();
             break;
           case "fatal":
-            reject(new Error(msg.msg));
-            break;
           case "unavailable":
             this.unavailable = true;
-            this.emit("log", "warn", `Calls unavailable: libmlow initialization failed (${msg.msg})`);
+            this.emit("log", "warn", `Call engine initialization failed (${msg.msg})`);
             reject(new Error(msg.msg));
+            worker.terminate();
             break;
           case "event":
             this.emit("event", msg.callId, msg.event, msg.detail);

@@ -7,8 +7,8 @@ const { EventEmitter } = require("node:events");
 process.env.SQLITE_PATH = process.env.DATABASE_URL = ":memory:";
 process.env.SESSION = "qr";
 process.env.AUTO_UPDATE = "false";
-delete process.env.ENABLE_PRIVATE_SERVICES;
-delete process.env.ENABLE_MEDIA_DOWNLOADS;
+process.env.ENABLE_PRIVATE_SERVICES = "false";
+process.env.ENABLE_MEDIA_DOWNLOADS = "false";
 
 const sdk = require("../lib/classes");
 const { Baileys, Base, Message, GroupUpdate, ReplyMessage } = sdk;
