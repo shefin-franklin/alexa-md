@@ -60,7 +60,7 @@ pre,#notice{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:
 <div class="row" id="actions" hidden><button>Promote</button><button>Demote</button><button>Remove</button></div>
 </section>
 <section><h2>Console</h2>
-<select id="kind" aria-label="Operation"><option value="command">Run command</option><option value="message">Send message</option><option value="ask">Ask agent</option></select>
+<select id="kind" aria-label="Operation"><option value="command">Run command</option><option value="message">Send message</option></select>
 <input id="jid" aria-label="Destination" placeholder="Select a group or enter a chat JID">
 <label>Input<textarea id="input" rows="3" maxlength="3000" placeholder="poll Lunch? | Soup | Salad"></textarea></label>
 <button id="run">Review action</button><pre id="output"></pre><small id="available"></small>
@@ -116,7 +116,7 @@ async function overview() {
     el("flags").append(button);
   }
   text("policy",Object.entries(s.policy).map(([k,v])=>k+" · "+v).join("\n"));
-  text("available",s.commands+" registered commands · Agent "+(s.agent?"configured":"off")+"\nConsole commands · "+s.available.join(", "));
+  text("available",s.commands+" registered commands\nConsole commands · "+s.available.join(", "));
   el("history").replaceChildren();
   if (!s.audit.length) text("history","No recent actions.");
   for (const row of s.audit) {
@@ -166,7 +166,6 @@ el("groups").onchange=()=>run(async()=>{
 for(const b of el("actions").children)b.onclick=()=>run(()=>review("moderate",{name:b.textContent.toLowerCase(),jid:el("groups").value,value:el("members").value},b.textContent+" "+el("members").value+"?"));
 for(const id of ["online","offline"])el(id).onclick=()=>run(()=>review("presence",{value:id==="online"?"available":"unavailable"},"Go "+id+"?"));
 el("apply").onclick=()=>run(()=>review("policy",{name:el("field").value,value:el("change").value},"Change "+el("field").value+" to "+el("change").value+"?"));
-el("kind").onchange=()=>show("jid",el("kind").value!=="ask");
-el("run").onclick=()=>run(()=>review(el("kind").value,{value:el("input").value,jid:el("jid").value},el("kind").value+" "+(el("kind").value==="ask"?"":el("jid").value)+"\n"+el("input").value));
+el("run").onclick=()=>run(()=>review(el("kind").value,{value:el("input").value,jid:el("jid").value},el("kind").value+" "+el("jid").value+"\n"+el("input").value));
 </script>
 </html>

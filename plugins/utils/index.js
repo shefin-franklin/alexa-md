@@ -53,22 +53,10 @@ const {
   bytesToSize,
   isFake,
   processOnwa,
-  findMusic,
-  downloadGram,
-  igAudio,
-  pinterestDl,
-  fb,
-  igStalk,
-  tiktok,
-  story,
-  gtts,
   getBuffer,
-  pinterestSearch,
 } = utils;
 
 const { malayalamToManglish, manglishToMalayalam } = language;
-
-const aiTTS = require("./ai-tts");
 
 const { gis } = require("./gis");
 
@@ -121,19 +109,8 @@ module.exports = {
   getJson,
   bytesToSize,
   isFake,
-  aiTTS,
   processOnwa,
-  findMusic,
-  downloadGram,
-  igAudio,
-  pinterestDl,
-  fb,
-  igStalk,
-  tiktok,
-  story,
-  gtts,
   getBuffer,
-  pinterestSearch,
 
   malayalamToManglish,
   manglishToMalayalam,

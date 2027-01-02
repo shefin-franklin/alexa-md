@@ -10,7 +10,6 @@ const {
   bass,
   sticker,
   addExif,
-  gtts,
   gis,
   getBuffer,
   withTempFile,
@@ -22,7 +21,6 @@ const { getFullMessage } = require("../core/store");
 const { ReplyMessage } = require("../core/constructors");
 const { helpPrefix } = require("../core/plugins/registry");
 const { fetchPublic } = require("./utils/upload");
-const tts = require("./utils/tts");
 const {
   withDownload,
   videoSticker,
@@ -504,71 +502,6 @@ Module(
         await message.sendReply(fs.readFileSync(out), "image");
       })
     );
-  }
-);
-const ttsText = (text) => text.replaceAll("{p}", helpPrefix());
-
-async function sendTtsVoices(message, wanted) {
-  let voices;
-  try {
-    voices = await require("../core/private").listVoices();
-  } catch {
-    return await message.sendReply(Lang.TTS_VOICES_FAILED);
-  }
-  const locale = tts.displayLocale(config.LANGUAGE);
-  if (!wanted) {
-    return await message.sendReply(ttsText(Lang.TTS_VOICES).format(tts.languageList(voices, locale)));
-  }
-  const code = tts.findLanguage(voices, wanted, locale);
-  const list = code && tts.voiceList(voices, code, locale);
-  if (!list) return await message.sendReply(ttsText(Lang.TTS_VOICES_NONE).format(wanted));
-  return await message.sendReply(ttsText(Lang.TTS_VOICES_LIST).format(list.title, list.body, list.example));
-}
-
-Module(
-  {
-    pattern: "tts ?(.*)",
-    desc: Lang.TTS_DESC,
-    use: "utility",
-  },
-  async (message, match) => {
-    const input = (match[1] || "").trim();
-    const replied = message.reply_message?.text;
-    const [first = "", ...rest] = input.split(/\s+/);
-    if (/^\{?voices\}?$/i.test(first) && rest.length <= 1) {
-      return await sendTtsVoices(message, (rest[0] || "").replace(/[{}]/g, ""));
-    }
-    if (/^help$/i.test(input) || (!input && !replied)) {
-      return await message.sendReply(ttsText(Lang.TTS_HELP));
-    }
-    const priv = require("../core/private");
-    const voices = input.includes("{") ? await priv.listVoices().catch(() => []) : [];
-    const options = tts.parseTags(input, voices, tts.displayLocale(config.LANGUAGE));
-    if (options.unknown) {
-      return await message.sendReply(ttsText(Lang.TTS_VOICES_NONE).format(options.unknown));
-    }
-    const text = options.text || replied;
-    if (!text) return await message.sendReply(ttsText(Lang.TTS_HELP));
-
-    let audio;
-    try {
-      audio = await priv.tts(text, options);
-    } catch (e) {
-      if (e.badInput) return await message.sendReply(Lang.TTS_CANT_READ);
-      console.error("TTS failed, falling back to gtts:", e.message);
-      try {
-        const lang = options.lang?.split("-")[0] || (/[ഀ-ൿ]/.test(text) ? "ml" : "en");
-        audio = await gtts(text, lang);
-      } catch {
-        return await message.sendReply("_" + Lang.TTS_ERROR + "_");
-      }
-    }
-
-    await message.sendMessage(audio, "audio", {
-      quoted: message.data,
-      mimetype: "audio/mpeg",
-      ptt: true,
-    });
   }
 );
 Module(

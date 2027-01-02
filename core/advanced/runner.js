@@ -4,19 +4,17 @@ const { commands, commandName, patternFor, first, fail, helpPrefix } = require("
 const state = require("./state");
 const config = require("../../config");
 
-// The web console and model may only suggest commands from this list.
+// The web console can run only these commands.
 // No configuration, shell, plugin installation, secrets or raw socket access.
 const allowed = new Set(("poll group groupinfo admins groupsettings note remind reminders cancelremind " +
   "pin react warn rmwarn mute unmute gname gdesc glock gunlock antispam antilink " +
-  "welcome goodbye automute autounmute wrapped agentwatchers").split(" "));
+  "welcome goodbye automute autounmute wrapped watchers").split(" "));
 
 async function execute(m, input, source) {
   const [name, args] = first(input.replace(/^[.#]/, ""));
   if (!allowed.has(name) || !m.fromMe) fail("This command requires direct use in WhatsApp.");
   const settings = await state.read("settings");
   const disabled = String(config.DISABLED_COMMANDS || "").split(",");
-  if (source === "agent" && (settings.flags?.agent === false || disabled.includes("agent") || disabled.includes("ask")))
-    fail("Agent actions disabled.");
   if (disabled.includes(name) || !require("./operations").check(name, settings, true)) fail("Command disabled.");
   const cmd = commands.find(c => c.pattern && commandName(c) === name);
   if (!cmd) fail("Command unavailable.");

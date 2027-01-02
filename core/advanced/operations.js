@@ -4,20 +4,24 @@ const { register, first, target, say, fail, proposal, commandName, commands, ali
 const state = require("./state");
 const { botIds } = require("../identity");
 
-const flags = { media: true, stickers: true, social: true, ytdl: true, moderation: true, agent: true, broadcast: true, maintenance: false };
+const flags = { media: true, stickers: true, moderation: true, watchers: true, broadcast: true, maintenance: false };
 const policies = { rate: 20, quiet: "off", broadcast: "off" };
 const buckets = new Map();
 const readers = new Set(["groupinfo", "groupsettings", "admins"]);
 const moderators = new Set([...readers, "poll", "pin"]);
 const family = {
-  media: "quote removebg img mp3 mp4 trim vmix avmix slow sped bass gif url upload compress pdf take resize rotate flip photo doc",
+  media: "quote img mp3 mp4 trim vmix avmix slow sped bass gif url upload compress pdf take resize rotate flip photo doc",
   stickers: "sticker take stickeraudio ttp attp exif",
-  ytdl: "ytv yta song video play yts spotify ytlogin ytlogout",
-  social: "insta ig fb tiktok story pinterest autodl",
   moderation: "group groupsetup promote demote kick warn rmwarn approve reject mute unmute antilink antispam antibot",
-  agent: "ask agent agentconfig agentguard agentkb agentmemory agentpersona agenttasks agentwatchers",
+  watchers: "watchers",
   broadcast: "broadcast poststatus",
 };
+
+// Ignore retired settings without rewriting a previously deployed database.
+function activeFlags(settings) {
+  return Object.fromEntries(Object.entries(flags).map(([name, fallback]) =>
+    [name, settings.flags?.[name] ?? fallback]));
+}
 
 function quiet(range, date = new Date()) {
   if (!range || range === "off") return false;
@@ -27,7 +31,7 @@ function quiet(range, date = new Date()) {
 }
 
 function check(name, settings, owner, sender) {
-  const f = { ...flags, ...settings.flags };
+  const f = activeFlags(settings);
   const p = { ...policies, ...settings.policy };
   for (const [key, names] of Object.entries(family)) if (!f[key] && names.split(" ").includes(name)) return false;
   if (owner) return true;
@@ -146,7 +150,7 @@ function install() {
   add("role", "list|me|set @user viewer|moderator|blocked|none", "Manage limited roles", setRole);
   add("flag", "[feature on|off]", "Manage feature switches", async (m, input) => {
     if (input && input !== "list") await setFlag(...first(input));
-    return say(m, lines({ ...flags, ...(await state.read("settings")).flags }));
+    return say(m, lines(activeFlags(await state.read("settings"))));
   });
   add("policy", "[rate|quiet|broadcast value]", "Control command policies", async (m, input) => {
     if (input && input !== "list") await setPolicy(...first(input));
@@ -162,8 +166,9 @@ function install() {
   });
   add("metrics", "", "Show account activity since restart", m => say(m, lines(state.metrics())));
   add("backup", "", "Export feature settings to yourself", async m => {
-    const { flags, policy, roles, typing, business, monitored } = await state.read("settings");
-    const data = { version: 1, flags, policy, roles, typing, business, monitored };
+    const settings = await state.read("settings");
+    const { policy, roles, typing, business, monitored } = settings;
+    const data = { version: 1, flags: activeFlags(settings), policy, roles, typing, business, monitored };
     return m.client.sendMessage(botIds(m.client).pn, { document: Buffer.from(JSON.stringify(data, null, 2)), mimetype: "application/json", fileName: "alexa-settings.json" });
   });
   add("monitor", "on|off|status|list|export|clear|chats", "Manage event metadata for this chat", monitor);
@@ -181,4 +186,4 @@ function install() {
   });
 }
 
-module.exports = { install, flags, policies, check, delegated, setFlag, setPolicy, quiet, wrapped };
+module.exports = { install, activeFlags, policies, check, delegated, setFlag, setPolicy, quiet, wrapped };

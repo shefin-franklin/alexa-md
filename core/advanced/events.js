@@ -12,11 +12,11 @@ const lastNotice = new Map();
 async function watchers(m, args) {
   const [op, text] = first(args);
   if (!op || op === "list") {
-    const list = (await state.read("settings")).watchers || [];
+    const list = (await state.read("settings")).notifications || [];
     return say(m, list.filter(w => w.jid === m.jid).map(w => [w.id,w.event,w.word].join(" ")).join("\n") || "No watchers in this chat.");
   }
   const result = await state.change("settings", s => {
-    const list = s.watchers ||= [];
+    const list = s.notifications ||= [];
     if (op === "cancel") {
       const i = list.findIndex(w => w.jid === m.jid && w.id === text);
       if (i < 0) fail("Watcher not found in this chat.");
@@ -35,8 +35,8 @@ async function watchers(m, args) {
 }
 
 async function alert(sock, jid, settings, events, text = "") {
-  if (settings.flags?.agent === false || !require("../features").privateServices) return;
-  for (const w of settings.watchers || []) {
+  if (settings.flags?.watchers === false) return;
+  for (const w of settings.notifications || []) {
     if (w.jid !== jid || !events.includes(w.event) || !text.toLowerCase().includes(w.word)) continue;
     const key = state.account() + "/" + w.id;
     if (lastNotice.get(key) > Date.now()) continue;
@@ -59,7 +59,7 @@ async function incoming(env, settings) {
       await sock.sendMessage(botIds(sock).pn, { forward: msg, force: true });
     return;
   }
-  if (!settings.watchers?.length) return;
+  if (!settings.notifications?.length) return;
   const text = typeof env.text === "string" ? env.text : "";
   const events = ["message_contains","profanity_detected"];
   if (/https?:\/\//i.test(text)) events.push("link_detected");

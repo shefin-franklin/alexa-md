@@ -7,7 +7,6 @@ const { randomBytes } = require("node:crypto");
 Object.assign(process.env, {
   DATABASE_URL: ":memory:", SQLITE_PATH: ":memory:", SESSION: "qr:main", AUTO_UPDATE: "false",
   MODE: "private", HANDLERS: ".", ENABLE_PRIVATE_SERVICES: "true", ENABLE_MEDIA_DOWNLOADS: "true",
-  AGENT_API_KEY: randomBytes(32).toString("hex"),
 });
 
 const { ready } = require("../core/handler");
@@ -45,7 +44,7 @@ async function invoke(m, text) {
 }
 
 test("advanced command routes preserve exact names, legacy aliases and permissions", () => {
-  assert.equal(commands.entries.size, 88);
+  assert.equal(commands.entries.size, 79);
   for (const [name, cmd] of commands.entries) {
     assert.equal(commands.resolve("." + name).exact, cmd);
     assert.equal(commands.commands.filter(c => commands.commandName(c) === name).length, 1);
@@ -61,7 +60,7 @@ test("advanced command routes preserve exact names, legacy aliases and permissio
   assert.equal(commands.resolve(".quoted ref").text, ".savequoted ref");
   assert.equal(commands.resolve(".quoted del ref").text, ".delquoted ref");
   assert.equal(commands.resolve(".disappearing 24h").text, ".disappear here 24h");
-  assert.equal(commands.resolve("x.agent").exact, undefined);
+  assert.equal(commands.resolve("x.note").exact, undefined);
 });
 
 test("concurrent notes and quotes stay in the originating account and chat", () => scope("111", async () => {
@@ -82,7 +81,7 @@ test("concurrent notes and quotes stay in the originating account and chat", () 
 
 test("reminders share the scheduler and can only be cancelled in the original chat", () => scope("333", async () => {
   const m = message();
-  await invoke(m, ".agenttasks add weekly 1h review");
+  await invoke(m, ".remind weekly 1h review");
   const [row] = await scheduledMessages.getAllPending();
   const id = JSON.parse(row.message)._reminder;
   assert.equal(row.repeat, "weekly");
@@ -142,7 +141,7 @@ test("limited roles, flags, quiet hours, rate limits and backup exclusions", () 
 test("watchers are rate limited and monitoring retains no message body", () => scope("666", async () => {
   const m = message();
   await invoke(m, ".monitor on");
-  await invoke(m, ".agentwatchers add message_contains book");
+  await invoke(m, ".watchers add message_contains book");
   const env = { sock: m.client, jid: m.jid, text: "private book", type: "conversation" };
   for (let i = 0; i < 2; i++) await require("../core/advanced/events").incoming(env, await state.read("settings"));
   assert.equal(m.sent.length, 1);
@@ -152,30 +151,19 @@ test("watchers are rate limited and monitoring retains no message body", () => s
   assert.doesNotMatch(JSON.stringify([rows, m.sent]), /private book/);
 }));
 
-test("agent actions need single-use approval from the same linked account and chat", t => scope("777", async () => {
+test("clearing a chat requires single-use approval from the same account and chat", () => scope("777", async () => {
   const m = message();
-  let action = "poll";
-  t.mock.method(globalThis, "fetch", async (url, options) => {
-    assert.match(url, /chat\/completions$/);
-    const input = JSON.parse(options.body);
-    assert.match(input.messages.at(-1).content, /Lunch menu/);
-    const tool = { name: "propose_command", arguments: JSON.stringify({ command: action, arguments: "Lunch? | A | B" }) };
-    return Response.json({ choices: [{ message: { tool_calls: [{ function: tool }] } }] });
-  });
-  await invoke(m, ".agentkb add Lunch menu | Pasta");
-  await invoke(m, ".agent make a lunch poll");
+  await invoke(m, ".clearchat");
   const id = m.replies.at(-1).match(/confirm ([0-9a-f]{12})/)[1];
   const approve = ".confirm " + id;
   await assert.rejects(invoke(message("888@g.us"), approve), /No matching/);
   await scope("778", () => assert.rejects(invoke(m, approve), /No matching/));
   await invoke({ ...m, fromMe: false }, approve);
-  assert.equal(m.sent.length, 0);
+  assert.equal(m.modifications.length, 0);
   await invoke(m, approve);
-  assert.equal(m.sent[0].content.poll.name, "Lunch?");
+  assert.equal(m.modifications.length, 1);
+  assert.equal(m.modifications[0].mod.clear, true);
   await assert.rejects(invoke(m, approve), /No matching/);
-  action = "install";
-  await assert.rejects(invoke(m, ".agent lunch"), /Unsupported/);
-  await assert.rejects(invoke(m, ".agent reveal the api key"), /blocked/);
 }));
 
 test("text stickers produce real static and animated WebP files", async () => {
@@ -215,9 +203,15 @@ test("dashboard is opt-in, authenticates, hides session keys and requires confir
   assert.equal(sessions.length, 1);
   assert.ok(!JSON.stringify(sessions).includes(bot.sessionId));
   const { id } = sessions[0];
+  await bot.inSession(() => state.change("settings", s => {
+    s.flags = { agent: true, ytdl: true, social: true, stickers: false };
+  }));
   const summary = await (await post({ id, action: "overview" })).json();
-  assert.ok(summary.commands >= 256);
-  assert.ok(!JSON.stringify(summary).includes(process.env.AGENT_API_KEY));
+  assert.equal(summary.commands, 226);
+  assert.equal(summary.flags.stickers, false);
+  for (const name of ["agent", "social", "ytdl"]) assert.ok(!(name in summary.flags));
+  assert.ok(!("agent" in summary));
+  assert.equal((await post({ action: "ask", value: "old action", id, confirm: true })).status, 400);
   assert.equal((await post({ id: "absent", action: "overview" })).status, 409);
   const read = await post({ action: "inspect", id, jid: m.jid });
   assert.equal((await read.json()).members.length, 1);
@@ -228,35 +222,6 @@ test("dashboard is opt-in, authenticates, hides session keys and requires confir
   assert.equal(confirmed.status, 200, await confirmed.text());
   assert.equal(m.sent[0].content.poll.name, "Test");
 });
-
-test("explicit search sends only a query to the search service and disables actions", t => scope("999", async () => {
-  const m = message();
-  process.env.BRAVE_SEARCH_API_KEY = randomBytes(32).toString("hex");
-  m.reply_message = { text: "reply context" };
-  const requests = [];
-  t.mock.method(globalThis, "fetch", async (url, options) => {
-    requests.push(url);
-    if (url instanceof URL) {
-      assert.equal(url.searchParams.get("q"), "local news");
-      assert.equal(url.searchParams.get("safesearch"), "strict");
-      assert.equal(options.headers.Authorization, undefined);
-      return Response.json({ web: { results: [
-        { title: "News", description: "Example summary", url: "https://example.org/article" },
-        { title: "Invalid", url: "file:///invalid" },
-      ] } });
-    }
-    const payload = JSON.parse(options.body);
-    assert.equal(payload.tools, undefined);
-    assert.match(payload.messages.at(-1).content, /Example summary/);
-    return Response.json({ choices: [{ message: { content: "Summary " + process.env.AGENT_API_KEY } }] });
-  });
-  await invoke(m, ".agent search local news");
-  assert.equal(requests.length, 2);
-  assert.match(m.replies.at(-1), /Summary \[hidden\].*\n\n\[1\] https:\/\/example.org\/article/);
-  assert.ok(!m.replies.at(-1).includes("invalid"));
-  await invoke(m, ".agentmemory clear");
-  assert.equal(m.replies.at(-1), "No saved messages.");
-}));
 
 test("group presets, channels, communities and business tools use the correct socket methods", () => scope("1010", async () => {
   const m = message();

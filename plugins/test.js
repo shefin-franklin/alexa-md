@@ -35,7 +35,7 @@ function parseDate(text) {
 const BAD_DATE = Lang.BAD_DATE;
 Module(
   {
-    pattern: "age ?(.*)",
+    pattern: "age(?:\\s+(.*))?$",
     desc: Lang.AGE_DESC,
     use: "utility",
   },

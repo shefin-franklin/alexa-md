@@ -4,7 +4,6 @@
 // License with additional terms. See the LICENSE and NOTICE files.
 
 const axios = require("axios");
-const translate = require("@vitalets/google-translate-api");
 
 const malayalamToManglish = (r) => {
   const e = {

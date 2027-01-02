@@ -3,12 +3,6 @@
 // Part of Raganork-MD, free software under version 3 of the GNU General Public
 // License with additional terms. See the LICENSE and NOTICE files.
 
-const fs = require("fs");
-const config = require("../../config");
-const { getTempPath, getTempSubdir } = require("../../core/helpers");
-const googleTTS = require("google-tts-api");
-const priv = require("../../core/private");
-const apiCall = priv.apiCall;
 const { getString } = require("./lang");
 const Lang = getString("utils");
 
@@ -165,79 +159,7 @@ async function processOnwa(message, match) {
   }
 }
 
-const findMusic = (file) => priv.identifyMusic(file);
-const downloadGram = (url) => priv.instagram(url);
-const igAudio = (url) => priv.instagramAudio(url);
-async function pinterestDl(url) {
-  const res = await priv.pinterestDl(url);
-  const guess = String(res?.result).match(/^(.+\/videos\/\w+\/)720p\/(.+)\.mp4$/);
-  if (!guess) return res;
-  for (const candidate of [res.result, `${guess[1]}expMp4/${guess[2]}_720w.mp4`]) {
-    try {
-      const probe = await fetch(candidate, {
-        headers: { Range: "bytes=0-0" },
-        signal: AbortSignal.timeout(15000),
-      });
-      await probe.body?.cancel();
-      if (probe.ok) return { ...res, result: candidate };
-    } catch {}
-  }
-  return res;
-}
-const pinterestSearch = (query, limit) => priv.pinterestSearch(query, limit);
-const fb = (url) => priv.facebook(url);
-const igStalk = (username) => priv.igStalk(username);
-const tiktok = (url) => priv.tiktok(url);
-const spotifyTrack = (url) => priv.spotifyTrack(url);
-const story = (user) => priv.instagramStory(user);
-
 const { getBuffer } = require("../../core/net");
-
-async function gtts(text, lang) {
-  const results = googleTTS
-    .getAllAudioUrls(text, {
-      lang: lang.toLowerCase(),
-      slow: false,
-      host: "https://translate.google.com",
-      splitPunct: "\n",
-    })
-    .map((e) => e.url);
-
-  if (results.length === 1) return await getBuffer(results[0]);
-
-  const jobDir = getTempSubdir(
-    `tts/${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-  );
-  const parts = [];
-  for (let i = 0; i < results.length; i++) {
-    const part = `${jobDir}/${i}.mp3`;
-    fs.writeFileSync(part, await getBuffer(results[i]));
-    parts.push(part);
-  }
-  const out = `${jobDir}/result.mp3`;
-  const inputs = parts.flatMap((p) => ["-i", p]);
-  const labels = parts.map((_, i) => `[${i}:a]`).join("");
-
-  try {
-    await new Promise((resolve, reject) => {
-      require("child_process").execFile(
-        "ffmpeg",
-        [
-          "-y",
-          ...inputs,
-          "-filter_complex",
-          `${labels}concat=n=${parts.length}:v=0:a=1`,
-          out,
-        ],
-        { timeout: 120000 },
-        (err) => (err ? reject(err) : resolve()),
-      );
-    });
-    return fs.readFileSync(out);
-  } finally {
-    fs.rm(jobDir, { recursive: true, force: true }, () => {});
-  }
-}
 
 module.exports = {
   parseUptime,
@@ -249,17 +171,5 @@ module.exports = {
   bytesToSize,
   isFake,
   processOnwa,
-  findMusic,
-  downloadGram,
-  igAudio,
-  pinterestDl,
-  pinterestSearch,
-  fb,
-  igStalk,
-  tiktok,
-  story,
-  gtts,
   getBuffer,
-  apiCall,
-  spotifyTrack,
 };

@@ -10,7 +10,6 @@ Object.assign(process.env, {
   DATABASE_URL: ":memory:", SQLITE_PATH: ":memory:", SESSION: "qr:main",
   MODE: "private", HANDLERS: ".", AUTO_UPDATE: "false", LANGUAGE: "english",
 });
-delete process.env.SPEECH_KEY;
 delete process.env.ENABLE_PRIVATE_SERVICES;
 delete process.env.ENABLE_MEDIA_DOWNLOADS;
 
@@ -21,30 +20,46 @@ const { stickcmd } = require("../core/db/models/schedules");
 
 before(async () => require("../core/plugins/loader").loadAll());
 
-test("default startup includes every bundled Raganork 7.5.21 command and event", () => {
-  // Names from the plugin registry at souravkl11/raganork-md@9de60fd.
-  const upstream = `
-    add adminaccess afk age ai alias alive allvar antibot antidelete antidemote antifake antilink
-    antipromote antispam antistatus antiword autodl automute autostatus autounmute autovv avmix bass
-    black block call callreject cancel chatbot circle clear cntd common compress delete delfilter
-    delsudo delvar demote diff disablegroup disappear doc edit enablegroup fancy fb filter find flip
-    forward games gdesc getjids getmute getstick getsudo getvar gif glock gname goodbye gpp gstatus
-    gunlock hatch ig img inactive info insta install interp invite jid join kick language leave list log
-    mem mention menu mode mp3 mp4 msgs mute pdf pdm photo ping pinterest platform play plugin pp promote
-    pupdate quoted react reboot reload remove requests resetwarn resize restart retry revoke rmwarn
-    rotate schedule send setalive setenv setimage setinfo setname setowner setsudo settings setvar
-    setwarnlimit slow song sped spoiler spotify square stickcmd sticker stickeraudio story tag take
-    testalive testfilter testgoodbye testwelcome tiktok toggle trim tts unblock unmute unstick update
-    upload uptime url users video vmix voicemail vv warn welcome yta ytlogin ytlogout yts ytv zap
+test("reference startup registers the supported plugins and events", () => {
+  const reference = `
+    add adminaccess afk age alias alive allvar antibot antidelete antidemote antifake antilink
+    antipromote antispam antistatus antiword automute autostatus autounmute autovv avmix bass
+    black block call callreject cancel circle clear cntd common compress delete delfilter delsudo
+    delvar demote diff disablegroup disappear doc edit enablegroup fancy filter flip forward games
+    gdesc getjids getmute getstick getsudo getvar gif glock gname goodbye gpp gstatus gunlock
+    hatch img inactive info install interp invite jid join kick language leave list log mem
+    mention menu mode mp3 mp4 msgs mute pdf pdm photo ping platform plugin pp promote pupdate
+    quoted react reboot reload remove requests resetwarn resize restart retry revoke rmwarn rotate
+    schedule send services setalive setenv setimage setinfo setname setowner setsudo settings
+    setvar setwarnlimit slow sped spoiler square stickcmd sticker stickeraudio tag take testalive
+    testfilter testgoodbye testwelcome toggle trim unblock unmute unstick update upload uptime url
+    users vmix voicemail vv warn welcome zap
   `.trim().split(/\s+/);
   const names = commands.filter(cmd => cmd.pattern).map(commandName);
-  assert.equal(upstream.length, 166);
-  for (const name of [...upstream, "services", "speak"]) {
-    assert.ok(names.includes(name), "missing command " + name);
+  for (const name of reference) assert.ok(names.includes(name), "missing command " + name);
+  assert.equal(names.length, 226);
+  for (const [event, count] of Object.entries({ text: 5, message: 3, "group-update": 1 })) {
+    assert.equal(commands.filter(cmd => cmd.on === event).length, count, event);
   }
-  for (const [event, count] of Object.entries({ text: 8, message: 3, "group-update": 1 })) {
-    assert.ok(commands.filter(cmd => cmd.on === event).length >= count, event);
+});
+
+test("removed commands and shortcuts cannot fall through to other plugins", () => {
+  const { resolve } = require("../core/advanced/commands");
+  const removed = `
+    ai chatbot speak tts find removebg agent agentconfig agenttasks agentmemory agentwatchers
+    agentguard agentpersona agentkb ask autodl fb ig insta story tiktok tt pinterest play song
+    spotify video yta ytlogin ytlogout yts ytv yt ytmp3 ytmp4 ytdl
+  `.trim().split(/\s+/);
+  for (const name of removed) {
+    for (const suffix of ["", " example"]) {
+      const input = "." + name + suffix;
+      const route = resolve(input);
+      assert.equal(route.exact, undefined, input);
+      assert.equal(route.text, input);
+      assert.ok(!commands.some(cmd => cmd.pattern?.test(input)), input);
+    }
   }
+  assert.ok(commands.find(c => commandName(c) === "age").pattern.test(".age 01-01-2000"));
 });
 
 async function run(name, text, message = {}) {
@@ -66,7 +81,7 @@ test("links work without live call media and malformed link commands never dial"
   assert.deepEqual(types, ["audio", "video"]);
   assert.match(await run("call", ".call help"), /call link/);
   if (!callMedia) {
-    for (const [name, text] of [["call", ".call 12345678"], ["voicemail", ".voicemail on"], ["voicemail", ".voicemail ai on"]]) {
+    for (const [name, text] of [["call", ".call 12345678"], ["voicemail", ".voicemail on"]]) {
       assert.match(await run(name, text), /optional call engine/);
     }
   }
@@ -130,7 +145,16 @@ test("the restored sticker command converts a local image into a WebP reply", as
   assert.equal(sent.buffer.toString("ascii", 8, 12), "WEBP");
 });
 
-test("basic speech and Gemini voice lists require no account or API call", async () => {
-  assert.match(await run("tts", ".tts voices"), /English/i);
-  assert.match(await run("speak", ".speak voices"), /Kore/);
+test("call and voicemail help describe the local greeting in every bundled language", async () => {
+  const directory = path.join(__dirname, "../plugins/utils/lang");
+  for (const filename of await fs.readdir(directory)) {
+    if (!filename.endsWith(".json")) continue;
+    const { STRINGS } = JSON.parse(await fs.readFile(path.join(directory, filename), "utf8"));
+    const { USAGE, HELP, VOICEMAIL_USAGE, VOICEMAIL_HELP } = STRINGS.call;
+    assert.doesNotMatch([USAGE, HELP, VOICEMAIL_USAGE, VOICEMAIL_HELP].join("\n"), /gemini|\bai\b|voicemail note|call voice\b/i, filename);
+    assert.equal(VOICEMAIL_HELP.match(/\{\}/g)?.length, 5, filename);
+    assert.ok(!STRINGS.chatbot && !STRINGS.youtube && !STRINGS.autodl && !STRINGS.social);
+  }
+  assert.match(await run("voicemail", ".voicemail"), /beep/i);
+  assert.doesNotMatch(await run("voicemail", ".voicemail"), /\{\}|undefined/);
 });

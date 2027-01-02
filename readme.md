@@ -1,6 +1,6 @@
-# Alexa MD
+# Alexa MD reference bot
 
-**0.0.1** uses Baileys 7.4.0. Service and media commands load by default. Providers that require credentials still need your own keys. See the [SDK guide and feature switches](docs/classes.md) and [full Baileys method index](docs/baileys.md).
+Alexa MD **0.0.1** is a CommonJS reference bot built with Baileys 7.4.0. Start with a local WhatsApp session, add a plugin and test it with the [reference walkthrough](docs/reference.md). The default build includes 226 command patterns, 21 shortcuts and nine event listeners.
 
 A modified version of [Raganork-MD by Sourav K](https://github.com/souravkl11/raganork-md) with a [readable service layer](services.md).
 
@@ -14,13 +14,13 @@ The [7.4.0 upgrade notes](docs/upgrade.md) cover the SDK, storage and optional c
 
 See the [plugin and command guide](docs/features.md) for the complete list and setup requirements.
 
-- [X-Asena features](docs/x-asena.md) including the optional `/admin` dashboard, assistant, group presets, roles, polls, chat notes and recurring reminders. Start with `.status`, `.cmdlist` and `.help poll`.
+- [Advanced commands](docs/x-asena.md) including the optional `/admin` dashboard, group presets, roles, polls, chat notes and recurring reminders. Start with `.status`, `.cmdlist` and `.help poll`.
 - Call notifications, rejection and link creation. Live media and voicemail require separate components.
-- [Service commands](services.md#chat-commands) including `.services`, `.speak voices` and `.speak {Kore} Hello`
+- [Service status](services.md#chat-commands) using `.services`
 - Plugins can add web pages and APIs, protected by a key
 - Several numbers in one process; `.hatch` adds a bot from chat
 - Group management, anti-delete, auto view-once, scheduled messages
-- Media downloads, stickers and editing
+- WhatsApp attachments, sticker commands and local media editing
 - Plugins installable from a URL
 
 ## Deploy on Render
@@ -209,9 +209,6 @@ Set these in `config.env`, or from WhatsApp with `.setvar KEY=VALUE` (no restart
 | `ALLOWED_CALLS` | | comma-separated numbers whose calls are never rejected |
 | `CALL_VOICEMAIL` | `false` | answer missed calls and record a message (manage with `.voicemail`) |
 | `CALL_VOICEMAIL_EXCLUDED` | | comma-separated numbers voicemail never answers (manage with `.voicemail exclude`) |
-| `CALL_VOICEMAIL_AI` | `false` | an AI assistant talks to the caller instead of the greeting (needs `GEMINI_API_KEY`) |
-| `CALL_AI_VOICE` | | voice for AI calls and screening (`.call voice` lists them), or `random` for a different one each call |
-| `GEMINI_API_KEY` | | Gemini key for AI calls and AI screening |
 
 </details>
 
@@ -251,7 +248,7 @@ Set these in `config.env`, or from WhatsApp with `.setvar KEY=VALUE` (no restart
 
 </details>
 
-Some variables are changed through their commands rather than by hand: `CHATBOT` (`.chatbot`) and `ANTI_DELETE_JID` (`.antidelete`). Performance and hosting variables are listed below; they only work in `config.env` or your platform's environment settings, as do `SESSION`, `PAIRING_NUMBER` and `DATABASE_URL`.
+Use `.antidelete` to change `ANTI_DELETE_JID`. Set hosting variables, `SESSION`, `PAIRING_NUMBER` and `DATABASE_URL` in `config.env` or your hosting platform’s environment settings.
 
 ### Advanced
 
@@ -300,7 +297,7 @@ Default prefix: `.`
 - `.menu` – Commands by category
 - `.settings` – Change settings from a menu
 - `.ping` – Check response time
-- `.call` / `.voicemail` – Calls, AI calls and voicemail
+- `.call` / `.voicemail` – Calls and voicemail
 - `.hatch` – Link another number as a new bot
 - `.install <url>` – Install a plugin
 - `.restart` – Restart bot (sudo only)
@@ -309,19 +306,18 @@ Default prefix: `.`
 
 ## Calls
 
-Use `.call link audio`, `.call link video`, `.call voice` and `.callreject` with the standard installation. Direct calls, AI screening and voicemail require the [optional call engine](docs/features.md#optional-call-engine). Get consent from participants before recording or sending audio to a provider.
+Use `.call link audio`, `.call link video` and `.callreject` with the standard installation. Direct calls and voicemail require the [optional call engine](docs/features.md#optional-call-engine). Get consent before recording calls.
 
 - `.call <number>` calls someone and records their side; reply to an audio or video to play it to them.
-- `.call <number> ai <what to say or ask>` lets an AI make the call and report back. `.call voice` picks its voice.
-- `.voicemail on` answers missed calls and records a message. `.voicemail ai on` has an AI take the message and send you a summary.
+- `.voicemail on` answers missed calls and records a message after a beep. Reply to an audio message with `.voicemail greeting` to play it before the beep.
 - `.voicemail exclude <number>` keeps voicemail from answering that person; `.voicemail include <number>` undoes it.
 - `.callreject on` declines calls, with a whitelist.
 
-AI calling also requires `ENABLE_PRIVATE_SERVICES=true` and `GEMINI_API_KEY`. Send `.call` or `.voicemail` for all options.
+Send `.call` or `.voicemail` for all options.
 
 ## Web server
 
-The built-in web server answers on `PORT`:
+The built-in web server listens on `PORT`. The optional [admin dashboard](docs/render.md#optional-dashboard) uses a separate secret.
 
 - `/health` always returns `OK` (liveness probe for hosting platforms).
 - `/status` returns JSON with each session's state, uptime, memory and the message queue length. It shows no phone numbers and no session ids.

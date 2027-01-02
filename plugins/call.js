@@ -9,13 +9,11 @@ const config = require("../config");
 const context = require("../core/context");
 const { botIds, ownerTarget, phoneLabel } = require("../core/identity");
 const { callsFor } = require("../core/calls/manager");
-const { maleVoices, femaleVoices, RANDOM_VOICE, resolveVoice } = require("../core/calls/voices");
 const audio = require("../core/calls/audio");
 const video = require("../core/calls/video");
-const { createScreen, liveMessage, outgoingInstruction, END_OUTGOING } = require("../core/session/features/call-screen");
 const { voicemailExcluded } = require("../core/session/features/calls");
 const { helpPrefix } = require("../core/plugins/registry");
-const { setVar, delVar } = require("./manage");
+const { setVar } = require("./manage");
 const { getString } = require("./utils/lang");
 const { saveMedia, deleteMedia, mediaRef } = require("../core/db/models/media");
 const Lang = getString("call");
@@ -36,32 +34,6 @@ const MAX_VIDEO_BYTES = 32 * 1024 * 1024;
 const EDIT_WINDOW_MS = 14 * 60 * 1000;
 
 const p = (text) => text.replaceAll("{p}", helpPrefix());
-const voiceHelp = (text, ...args) => p(`${text.format(...args).trimEnd()}\n\n${Lang.AI_VOICE_HELP}`);
-
-const voiceSet = (voice) =>
-  voice === RANDOM_VOICE ? Lang.AI_VOICE_RANDOM_SET : Lang.AI_VOICE_SET.format(voice);
-
-async function changeVoice(message, value) {
-  const name = value.toLowerCase();
-  if (!name || name === "list") {
-    const saved = resolveVoice(config.CALL_AI_VOICE);
-    const current = saved === RANDOM_VOICE ? Lang.AI_VOICE_RANDOM : saved || Lang.AI_VOICE_DEFAULT;
-    return await message.sendReply(p(Lang.AI_VOICE_LIST).format(
-      current,
-      maleVoices.join(", "),
-      femaleVoices.join(", "),
-    ));
-  }
-  if (name === "default") {
-    await delVar("CALL_AI_VOICE", false, { global: false });
-    const inherited = resolveVoice(config.CALL_AI_VOICE);
-    return await message.sendReply(inherited ? voiceSet(inherited) : Lang.AI_VOICE_RESET);
-  }
-  const voice = resolveVoice(value);
-  if (!voice) return await message.sendReply(p(Lang.AI_VOICE_INVALID));
-  await setVar("CALL_AI_VOICE", voice, false);
-  return await message.sendReply(voiceSet(voice));
-}
 
 function pickTarget(message, arg) {
   const digits = arg.replace(/[^0-9]/g, "");
@@ -96,64 +68,6 @@ async function prepareVideo(buffer) {
   return { h264: clip.h264, pcm };
 }
 
-function aiCall({ message, bot, call, number, task, calling, sentKey }) {
-  const sock = message.client;
-  // the transcript never goes to others in the chat
-  const { to, label } = recordingTarget(message, true);
-  const here = !label;
-  const chat = liveMessage(sock, message.jid, calling, sentKey);
-  let report = here ? chat : null;
-  let head = calling;
-  const withTranscript = (...top) =>
-    [...top, screen.transcript && Lang.SCREEN_TRANSCRIPT.format(screen.transcript)].filter(Boolean).join("\n\n");
-  const screen = createScreen(bot, call, {
-    instruction: outgoingInstruction(sock.user?.name, task),
-    tool: END_OUTGOING,
-    opening: "The call was just answered. Open it the way your instructions say.",
-    onTurn: () => report?.update(withTranscript(here ? head : Lang.AI_REPORT.format(number))),
-  });
-
-  const recording = [];
-  let recorded = 0;
-  call.once("accepted", () => {
-    screen.connect();
-    head = Lang.PICKED_UP.format(number);
-    chat.update(head);
-    report ||= liveMessage(sock, to, Lang.AI_REPORT.format(number));
-    call.on("audio", (pcm) => {
-      if (recorded >= MAX_RECORD_BYTES) return;
-      audio.pushTimed(recording, pcm);
-      recorded += pcm.length;
-    });
-    setTimeout(async () => {
-      try {
-        if (call.ended || (await screen.start()) || !screen.error) return;
-        await call.hangup();
-        await message.sendReply(Lang.AI_FAILED.format(screen.error));
-      } catch (err) {
-        config.logger.warn({ err }, "ai call could not be started");
-      }
-    }, 1000);
-  });
-
-  call.once("end", async () => {
-    try {
-      const ended = `${head}\n${Lang.CALL_ENDED.format(endSummary(call))}`;
-      const outcome = screen.report?.outcome && Lang.AI_OUTCOME.format(screen.report.outcome);
-      if (here) await chat.finish(withTranscript(ended, outcome));
-      else {
-        await chat.finish(ended);
-        await report?.finish(withTranscript(Lang.AI_REPORT.format(number), outcome));
-      }
-      if (!recording.length) return;
-      const voice = await audio.pcmToVoiceNote(audio.mixTimeline([...recording, ...screen.spoken]));
-      await sock.sendMessage(to, { audio: voice, mimetype: "audio/ogg; codecs=opus", ptt: true });
-    } catch (err) {
-      config.logger.warn({ err }, "failed to deliver the ai call report");
-    }
-  });
-}
-
 Module(
   {
     pattern: "call(?:\\s+(.*))?$",
@@ -165,12 +79,10 @@ Module(
   async (message, match) => {
     const arg = (match[1] || "").trim();
     if (/^link(?:\s|$)/i.test(arg)) return sendCallLink(message, arg);
-    const voice = arg.match(/^voice(?:\s+(.*))?$/is);
-    if (voice) return await changeVoice(message, voice[1]?.trim() || "");
 
     if (/^help$/i.test(arg) || (!arg && !message.reply_message)) {
       const links = p("{p}call link audio | video");
-      return message.sendReply([links, voiceHelp(Lang.HELP), !callMedia && missingEngine()].filter(Boolean).join("\n\n"));
+      return message.sendReply([links, p(Lang.HELP), !callMedia && missingEngine()].filter(Boolean).join("\n\n"));
     }
     if (!callMedia) return message.sendReply(missingEngine());
     const bot = context.current()?.bot;
@@ -184,18 +96,14 @@ Module(
       return await message.sendReply(Lang.HUNG_UP.format(calls.length));
     }
 
+    if (arg && !/^\+?[\d ()-]+$/.test(arg)) return message.sendReply(p(Lang.NO_TARGET));
     if (!(await manager.available())) return await message.sendReply(Lang.UNAVAILABLE);
 
-    const ai = arg.match(/^(.*?)(?:^|\s)ai(?:\s+(.*))?$/is);
-    const target = pickTarget(message, ai ? ai[1] : arg);
+    const target = pickTarget(message, arg);
     if (!target) return await message.sendReply(p(Lang.NO_TARGET));
-    const task = ai?.[2]?.trim();
-    if (ai && !require("../core/features").privateServices) return message.reply("AI calls are paused.");
-    if (ai && !task) return await message.sendReply(p(Lang.AI_NO_TASK));
-    if (ai && !config.GEMINI_API_KEY) return await message.sendReply(p(Lang.VOICEMAIL_AI_NO_KEY));
 
     let playback = null;
-    const reply = ai ? null : message.reply_message;
+    const reply = message.reply_message;
     const isVideo = Boolean(reply?.video || (reply?.document && /^video\//.test(reply.mimetype)));
     let source = null;
     if (isVideo) {
@@ -232,10 +140,6 @@ Module(
     let status = (isVideo ? Lang.CALLING_VIDEO : Lang.CALLING).format(shown);
     const sending = message.sendReply(status);
     const sentKey = sending.then((sent) => sent.key);
-    if (task) {
-      aiCall({ message, bot, call, number: shown, task, calling: status, sentKey });
-      return await sentKey;
-    }
     const sentAt = Date.now();
     let edits = Promise.resolve();
     const show = (text) => {
@@ -407,56 +311,22 @@ Module(
     const value = rest.join(" ").trim();
     const say = (text, ...args) => message.sendReply(p(text.format(...args)));
 
-    const enables = action.toLowerCase() === "on" ||
-      (action.toLowerCase() === "ai" && value.toLowerCase() === "on");
-    if (enables) {
+    if (action.toLowerCase() === "on") {
       if (!callMedia) return message.sendReply(missingEngine());
       if (!(await require("../core/calls/media").available())) return message.sendReply(Lang.UNAVAILABLE);
     }
     switch (action.toLowerCase()) {
       case "":
-        return await message.sendReply(voiceHelp(
-          Lang.VOICEMAIL_HELP,
+        return await say(Lang.VOICEMAIL_HELP,
           callMedia ? status(config.CALL_VOICEMAIL === true) : missingEngine(),
           config.CALL_VOICEMAIL_DELAY || "15",
           config.CALL_VOICEMAIL_SECONDS || "60",
-          /^(https?:|media:)/i.test(config.CALL_VOICEMAIL_GREETING || "")
-            ? Lang.VOICEMAIL_GREETING_AUDIO
-            : config.CALL_VOICEMAIL_GREETING || Lang.VOICEMAIL_GREETING,
-          status(callMedia && config.CALL_VOICEMAIL_AI === true),
+          mediaRef(config.CALL_VOICEMAIL_GREETING || "") ? Lang.VOICEMAIL_GREETING_AUDIO : Lang.VOICEMAIL_GREETING,
           voicemailExcluded().length,
-        ));
-      case "voice":
-        return await changeVoice(message, value);
+        );
       case "exclude":
       case "include":
         return await changeExcluded(message, action.toLowerCase(), value);
-      case "ai": {
-        const state = value.toLowerCase();
-        if (state === "off") {
-          await setVar("CALL_VOICEMAIL_AI", "false", false);
-          return await say(Lang.VOICEMAIL_AI_OFF);
-        }
-        if (state !== "on") return await say(Lang.VOICEMAIL_USAGE);
-        if (!require("../core/features").privateServices) return say("AI calls are paused.");
-        if (!config.GEMINI_API_KEY) return await say(p(Lang.VOICEMAIL_AI_NO_KEY));
-        await setVar("CALL_VOICEMAIL_AI", "true", false);
-        await setVar("CALL_VOICEMAIL", "true", false);
-        return await say(config.REJECT_CALLS === true ? Lang.VOICEMAIL_ON_REJECT : Lang.VOICEMAIL_AI_ON);
-      }
-      case "note": {
-        // not `value`: instructions keep their line breaks
-        const note = (match[1] || "").trim().replace(/^\S+\s*/, "") || message.reply_message?.text?.trim();
-        if (!note) {
-          const current = String(config.CALL_VOICEMAIL_NOTE || "").trim();
-          return await message.sendReply(
-            current ? p(Lang.VOICEMAIL_NOTE_CURRENT).format(current) : p(Lang.VOICEMAIL_NOTE_EMPTY),
-          );
-        }
-        const clear = /^(off|reset|clear)$/i.test(note);
-        await setVar("CALL_VOICEMAIL_NOTE", clear ? "" : note, false);
-        return await say(clear ? Lang.VOICEMAIL_NOTE_CLEARED : Lang.VOICEMAIL_NOTE_SET);
-      }
       case "on":
         await setVar("CALL_VOICEMAIL", "true", false);
         return await say(config.REJECT_CALLS === true ? Lang.VOICEMAIL_ON_REJECT : Lang.VOICEMAIL_ON);
@@ -486,8 +356,7 @@ Module(
           await setVar("CALL_VOICEMAIL_GREETING", "", false);
           return await say(Lang.VOICEMAIL_GREETING_RESET);
         }
-        await setVar("CALL_VOICEMAIL_GREETING", value, false);
-        return await say(Lang.VOICEMAIL_GREETING_SET);
+        return await say(Lang.VOICEMAIL_USAGE);
       }
       default:
         return await say(Lang.VOICEMAIL_USAGE);

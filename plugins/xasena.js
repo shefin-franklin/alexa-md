@@ -9,7 +9,7 @@ require("../core/advanced/productivity").install();
 require("../core/advanced/whatsapp").install();
 require("../core/advanced/groups").install();
 require("../core/advanced/operations").install();
-if (privateServices) require("../core/advanced/agent").install();
+register("watchers", "add|list|cancel", "Manage local event notifications", "operations", require("../core/advanced/events").watchers, { self: true });
 if (mediaDownloads) require("../core/advanced/media").install();
 
 register("confirm", "<id>", "Approve a pending action in this chat", "owner", confirm, { self: true });
@@ -25,15 +25,14 @@ register("plugins", "", "List installed plugins", "utility", m =>
 register("status", "", "Show account and service status", "utility", m =>
   say(m, ["Alexa MD " + require("../package.json").version, "Mode · " + config.MODE,
     "Commands · " + commands.filter(c => c.pattern).length, "Media · " + mediaDownloads, "Services · " + privateServices,
-    "AI provider configured · " + Boolean(privateServices && require("../core/advanced/agent").providerKey()), "HTTPS dashboard configured · " + (process.env.ADMIN_HTTP_TOKEN?.trim().length >= 32)].join("\n")));
+    "HTTPS dashboard configured · " + (process.env.ADMIN_HTTP_TOKEN?.trim().length >= 32)].join("\n")));
 register("setup", "", "Guide to account and chat setup", "owner", m =>
   say(m, "1. Check .status and .settings.\n2. Choose .mode private or public.\n3. Review .groupsettings and .groupsetup in a group.\n4. Use .setlog in a trusted group.\n5. Review .policy and .flag.\n6. Use .help <command> for details."));
 for (const [name, cmd] of Object.entries({
   anticall: "callreject", antiforeign: "antifake", autotime: "getmute", contact: "vcard", getprivacy: "privacy",
   wacheck: "checkwa", setdesc: "gdesc", unwarn: "rmwarn",
-  tt: "tiktok", s: "sticker", steal: "take", toimg: "photo", tomp3: "mp3", toururl: "url",
-  audiosticker: "stickeraudio", asticker: "stickeraudio", sa: "stickeraudio", yt: "yts", ytdl: "ytv",
-  ytmp3: "yta", ytmp4: "ytv", updatenow: "update",
+  s: "sticker", steal: "take", toimg: "photo", tomp3: "mp3", toururl: "url",
+  audiosticker: "stickeraudio", asticker: "stickeraudio", sa: "stickeraudio", updatenow: "update",
 })) alias(name, cmd);
 alias("disappearing", "disappear", value => value ? "here " + value : "");
 alias("warns", "warn", arg => arg ? "check" : "list");

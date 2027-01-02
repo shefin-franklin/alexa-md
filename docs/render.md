@@ -20,15 +20,15 @@ Render checks out the selected repository and builds its [Dockerfile](../Dockerf
 
 Render deploys commits to `main`. The bot's own updater is disabled. `RENDER_API_KEY` is only used for bot-initiated redeploys. Service and media commands load in private mode. Some commands require [provider settings](../services.md).
 
-## Optional dashboard and assistant
+## Optional dashboard
 
 In the web service’s **Environment** settings, add `ADMIN_HTTP_TOKEN` as a secret with at least 32 random characters. Generate one locally with `openssl rand -hex 32`. Redeploy, visit `https://your-service.onrender.com/admin` and enter it in the sign-in form. Keep the token out of the URL. It grants control over all hosted accounts. Removing it and redeploying disables the dashboard. The QR page uses its own temporary key.
 
-For the assistant, set `AGENT_API_KEY` and review the [provider and privacy settings](x-asena.md#assistant). You can use either feature independently. Neither requires replacing your session or database.
+The dashboard works independently of WhatsApp pairing. A 404 at `/admin` can mean the dashboard secret is missing or too short. Confirm the setting with `.status` after deployment.
 
 ## Existing installation
 
-If commands such as `.sticker`, `.tts` or `.services` are missing, check **Environment** on your existing service. Set both `ENABLE_PRIVATE_SERVICES=true` and `ENABLE_MEDIA_DOWNLOADS=true` and deploy the latest commit. Keep `SESSION` and `DATABASE_URL` unchanged. Confirm with `.list` and `.services` from the host account.
+If commands such as `.sticker` or `.services` are missing, check **Environment** on your existing service. Set both `ENABLE_PRIVATE_SERVICES=true` and `ENABLE_MEDIA_DOWNLOADS=true` and deploy the latest commit. Keep `SESSION` and `DATABASE_URL` unchanged. Confirm with `.list` and `.services` from the host account.
 
 The [optional call engine](features.md#optional-call-engine) requires a new Docker build with `INSTALL_CALL_MEDIA=true`. Leave it unset for the standard image.
 

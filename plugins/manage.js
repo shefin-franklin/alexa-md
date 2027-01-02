@@ -32,7 +32,6 @@ const catalog = require("../core/config/catalog");
 const ui = require("../core/ui");
 const fs = require("fs");
 const configStore = require("../core/config/store");
-const { resolveVoice } = require("../core/calls/voices");
 const { zoneName } = require("../core/timezone");
 const { adminAccessFor, adminAccessOverride, adminAccessGlobal, withAdminAccess } = require("../core/identity");
 const context = require("../core/context");
@@ -142,13 +141,6 @@ Module(
         await setVar("TZ", value);
         const now = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
         return await message.sendReply(Lang.TZ_SET.format(value, now));
-      }
-      if (key.trim().toUpperCase() === "CALL_AI_VOICE") {
-        const voice = resolveVoice(value);
-        if (!voice) {
-          return await message.sendReply(getString("call").AI_VOICE_INVALID.replaceAll("{p}", helpPrefix()));
-        }
-        return await setVar("CALL_AI_VOICE", voice, message);
       }
       // a secret typed here must not be echoed back into the chat
       if (isSecretKey(key)) {

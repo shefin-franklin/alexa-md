@@ -6,7 +6,6 @@ const { timingSafeEqual, randomUUID } = require("node:crypto");
 const config = require("../../config");
 const { Message } = require("../../lib/classes");
 const { isHatchedId } = require("../session/hatchery");
-const { botIds } = require("../identity");
 const { UserError } = require("../pipeline/errors");
 const state = require("./state");
 const ops = require("./operations");
@@ -34,8 +33,7 @@ async function overview(bot) {
   const s = await state.read("settings");
   return { mode: config.MODE, metrics: state.metrics(), uptime: Math.floor(process.uptime()),
     memory: Math.round(process.memoryUsage().rss / 1048576), commands: commands.filter(c => c.pattern).length,
-    flags: { ...ops.flags, ...s.flags }, policy: { ...ops.policies, ...s.policy }, audit: (await state.read("audit", [])).slice(0,30),
-    agent: Boolean(require("../features").privateServices && require("./agent").providerKey()),
+    flags: ops.activeFlags(s), policy: { ...ops.policies, ...s.policy }, audit: (await state.read("audit", [])).slice(0,30),
     available: [...allowed].filter(name => commands.some(c => commandName(c) === name)),
     reconnects: bot.reconnectAttempts || 0 };
 }
@@ -54,7 +52,7 @@ async function operation(bot, body) {
     return { subject: meta.subject, locked: meta.announce, protections: await require("./groups").guards(jid),
       members: meta.participants.map(p => ({ id: p.id, admin: !!p.admin })) };
   }
-  if (!["flag","policy","mode","presence","command","message","ask","moderate"].includes(action)) throw new UserError("Unknown action.");
+  if (!["flag","policy","mode","presence","command","message","moderate"].includes(action)) throw new UserError("Unknown action.");
   if (body.confirm !== true) throw new UserError("Confirmation required.");
   if (requests.get(bot) > Date.now()) throw new UserError("Wait a moment before the next action.");
   requests.set(bot, Date.now() + 1000);
@@ -69,9 +67,9 @@ async function operation(bot, body) {
     await sock.sendPresenceUpdate(value);
   }
   let result = "Done";
-  if (["command","message","ask","moderate"].includes(action)) {
+  if (["command","message","moderate"].includes(action)) {
     if (typeof value !== "string" || !value.trim() || value.length > 3000) throw new UserError("Enter up to 3000 characters.");
-    const chat = action === "ask" ? botIds(sock).pn : jid;
+    const chat = jid;
     if (typeof chat !== "string" || !/^(?:[\d-]+@g\.us|\d{6,18}@(s\.whatsapp\.net|lid))$/.test(chat)) throw new UserError("Choose one chat.");
     const m = new Message(sock, { key: { remoteJid: chat, fromMe: true, id: randomUUID() }, message: { conversation: value } });
     m.sendReply = m.reply = async text => { result = String(text); };
@@ -84,12 +82,6 @@ async function operation(bot, body) {
       if (!["promote","demote","remove"].includes(name) || !metadata.participants.some(p => p.id === value)) throw new UserError("Select a valid member and action.");
       const [response] = await sock.groupParticipantsUpdate(chat, [value], name);
       if (Number(response?.status) !== 200) throw new UserError("WhatsApp declined the update.");
-    }
-    if (action === "ask") {
-      const s = await state.read("settings");
-      if (!require("../features").privateServices || s.flags?.agent === false ||
-          String(config.DISABLED_COMMANDS || "").split(",").includes("agent")) throw new UserError("Agent disabled.");
-      await require("./agent").agent(m, value);
     }
   }
   await state.audit(action, "ok", "dashboard");

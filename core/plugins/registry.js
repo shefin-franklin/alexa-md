@@ -156,7 +156,7 @@ function Module(info, func) {
   }
 
   const name = commandName(commandInfo);
-  if (!features.privateServices && ["services", "speak", "tts", "find", "spotify"].includes(name)) return commandInfo;
+  if (!features.privateServices && name === "services") return commandInfo;
   if (!features.mediaDownloads && ["setimage", "vv", "pp", "gpp"].includes(name)) return commandInfo;
   commands.push(commandInfo);
   return commandInfo;

@@ -1,6 +1,6 @@
 # Advanced commands and dashboard
 
-Alexa MD implements features from [X-Asena 4.3.0 by Neeraj-x0 and contributors](https://github.com/Neeraj-x0/X-Asena/tree/9a4fa22c632326a33ceb15a5a9aa7fa48d6bc377) using Alexa MD’s existing Baileys socket, command registry, database and scheduler. Keep your current `SESSION` and `DATABASE_URL`. The default configuration adds 88 command patterns and 26 shortcuts. The [original Alexa MD commands](features.md) remain available.
+Alexa MD implements features from [X-Asena 4.3.0 by Neeraj-x0 and contributors](https://github.com/Neeraj-x0/X-Asena/tree/9a4fa22c632326a33ceb15a5a9aa7fa48d6bc377) using Alexa MD’s existing Baileys socket, command registry, database and scheduler. Keep your current `SESSION` and `DATABASE_URL`. This module adds 79 commands and 21 shortcuts. See the [plugin index](features.md) for the rest.
 
 ## Start here
 
@@ -15,49 +15,21 @@ Use the linked WhatsApp account. Replace the dot with your prefix. Send `.status
 .reminders
 ```
 
-Most new commands require owner or sudo access. Account, business, operations and assistant controls require a message from the linked account itself. WhatsApp also enforces its own group, channel and business permissions. A reply in a group is visible to its members. Use your self-chat for private settings and assistant conversations.
+Most new commands require owner or sudo access. Account, business and operations controls require a message from the linked account itself. WhatsApp also enforces its own group, channel and business permissions. A reply in a group is visible to its members. Use your self-chat for private settings.
 
 ## Dashboard
 
-Set `ADMIN_HTTP_TOKEN` in your host’s secret settings, restart and open `/admin` on your service over HTTPS. Generate a unique random token with `openssl rand -hex 32`. A missing token or one shorter than 32 characters disables both dashboard routes. The sign-in form keeps the token in page memory. Sign out or reload to clear it. Rotate the secret on the host to revoke access. [Render instructions](render.md#optional-dashboard-and-assistant) include QR and phone pairing.
+Set `ADMIN_HTTP_TOKEN` in your host’s secret settings, restart and open `/admin` on your service over HTTPS. Generate a unique random token with `openssl rand -hex 32`. A missing token or one shorter than 32 characters disables both dashboard routes. The sign-in form keeps the token in page memory. Sign out or reload to clear it. Rotate the secret on the host to revoke access. [Render instructions](render.md#optional-dashboard) include QR and phone pairing.
 
 The token grants administrative access to all directly hosted accounts. Guest sessions created by `.hatch` are excluded. The page identifies accounts by number in the session list, displays metrics, flags, policies and recent actions, and refreshes the overview every 15 seconds. Select **Load groups** to see members and protections. Review the selected account, group and member before confirming a promotion, demotion or removal.
 
-The console can send a message to one chat, run a listed command, or ask the assistant in the linked account’s self-chat context. Some commands require a quoted message or mention and work best through WhatsApp. The API uses a bearer token on `POST /admin/api` and requires confirmation for changes. The Render QR page continues to use its separate, short-lived key.
+The console can send a message to one chat or run a listed command. Some commands require a quoted message or mention and work best through WhatsApp. The API uses a bearer token on `POST /admin/api` and requires confirmation for changes. The Render QR page continues to use its separate, short-lived key.
 
-## Assistant
+## Confirmations and local watchers
 
-Set secrets only on the host. With private services enabled, use the following settings.
+Some actions, such as clearing a chat, prompt for confirmation. Send `.confirm <id>` from the same linked account in the same chat within 60 seconds. The approval works once. Pending requests expire on restart. Review the original reply or mention as well as the arguments.
 
-| Variable | Purpose |
-| --- | --- |
-| `AGENT_API_KEY` | Credential for an OpenAI-compatible chat provider. `AI_API_KEY` also works. |
-| `AI_BASE_URL` | Trusted HTTPS API root, including the version path. Defaults to `https://api.openai.com/v1`. |
-| `AI_MODEL` | Model ID. Defaults to `gpt-4o-mini`. Choose a model that supports tool calls and, for photos, vision. |
-| `BRAVE_SEARCH_API_KEY` | Optional Brave Search credential for explicit web queries. |
-| `REMOVEBG_API_KEY` | Optional remove.bg credential for background removal. |
-
-An existing `OPENAI_API_KEY` and `OPENAI_BASE_URL` can be used together when the dedicated agent and AI settings are absent. The provider can charge for requests. Set `ENABLE_PRIVATE_SERVICES=false` to omit the agent commands and background removal. Set `ENABLE_MEDIA_DOWNLOADS=false` to omit the advanced media commands.
-
-| Command | Behavior |
-| --- | --- |
-| `.agent <question>`, `.ask <question>` | Include quoted text or a replied image up to 4 MB. |
-| `.agent tools` | List the commands the assistant can propose. No provider request. |
-| `.agent plan <goal>` | Ask for a plan with actions disabled. |
-| `.agent search <query>` | Send only the query to Brave Search. The model summarizes up to five snippets with actions disabled. Alexa appends HTTPS source links. |
-| `.agentconfig status`, `.agentconfig models`, `.agentconfig model <id>` | Inspect configuration, request the provider’s model list or select a model for this account. |
-| `.agentpersona tutor` | Choose `default`, `executive`, `strict-mod`, `witty`, `tutor` or `custom <instructions>`. |
-| `.agentmemory`, `.agentmemory clear` | Review or erase recent conversation history in this chat. |
-| `.agentkb add Hours \| Weekdays 9–5` | Save a reference. Use `list`, `search <words>` or `del <id>` in the same chat. |
-| `.agentguard mode strict` | Choose `standard` or `strict` pattern checks. Use `test <text>`, `logs` or `clearlogs`. Checks can miss sensitive content. |
-| `.agenttasks add daily 1h Review notes` | Schedule a reminder. Use `list` and `cancel <id>`. |
-| `.agentwatchers add message_contains meeting` | Create a notification for this chat. Use `list` and `cancel <id>`. |
-
-The provider receives your prompt, included reply, the most recent eight saved messages, up to four keyword-matched references and any requested search snippets. The database stores up to 12 recent messages per chat and 80 knowledge entries. Images are sent to the provider for the current request. Avoid confidential content and get permission before sharing other people’s data.
-
-An action proposal shows the command for review. Send `.confirm <id>` from the same linked account in the same chat within 60 seconds. The approval works once. Pending requests expire on restart. Review the original reply or mention as well as the arguments. The assistant has a fixed list of commands and no shell or plugin installation access.
-
-Watchers accept `member_join`, `member_leave`, `member_promote`, `member_demote`, `link_detected`, `media_received`, `message_contains <phrase>` and `profanity_detected <phrase>`. Both phrase checks use literal matching. Each watcher can send one alert per minute with its event type and ID to your own account or the configured log group. Up to 30 watchers can be active per account.
+Use `.watchers add message_contains meeting`, `.watchers list` or `.watchers cancel <id>` in the target chat. Watchers accept `member_join`, `member_leave`, `member_promote`, `member_demote`, `link_detected`, `media_received`, `message_contains <phrase>` and `profanity_detected <phrase>`. Both phrase checks use literal matching. Each watcher can send one alert per minute with its event type and ID to your own account or the configured log group. Up to 30 watchers can be active per account.
 
 ## Chat and media
 
@@ -69,7 +41,7 @@ Watchers accept `member_join`, `member_leave`, `member_promote`, `member_demote`
 | `.poll`, `.pin` | Separate a question and 2–12 distinct options with vertical bars. Reply with `.pin 24h`, `.pin 7d`, `.pin 30d` or `.pin unpin`. |
 | `.vcard Name \| number`, `.loc 9.93,76.27 Kochi`, `.html <markup>` | Send a contact, coordinates or a sanitized static HTML document. |
 | `.quote`, `.ttp`, `.attp` | Use supplied or quoted text to create a PNG quote card, static sticker or animated sticker. Rendering uses Jimp’s bundled font and FFmpeg. Glyph coverage is limited. |
-| `.exif`, `.removebg` | Reply to a sticker for pack details or an image to send it to remove.bg. |
+| `.exif` | Reply to a sticker for pack details. |
 | `.archive`, `.unarchive`, `.pinchat`, `.unpinchat`, `.star`, `.unstar`, `.clearchat`, `.mutechat` | Star or unstar a reply. Clearing unstarred messages requires confirmation. Mute accepts a duration, `forever` or `off`. |
 | `.online`, `.offline`, `.typing`, `.recording`, `.autotyping on/off` | Set availability, send a brief presence update, or show typing during commands. |
 
@@ -92,7 +64,7 @@ Watchers accept `member_join`, `member_leave`, `member_promote`, `member_demote`
 ## Operations and storage
 
 - `.role set @user viewer` grants group information, settings and admin lists. A `moderator` also gets polls and pins. Use `blocked` to deny ordinary commands, `none` to remove the role, or `.role list` to inspect it. Roles apply across this account’s groups. Owner and sudo permissions take precedence.
-- `.flag` lists switches for media, stickers, social downloads, YouTube, moderation, agent, broadcast and maintenance. Use `.flag agent off` to disable assistant commands and watcher delivery. Maintenance and quiet hours restrict ordinary users. Existing background jobs and group protections have their own controls.
+- `.flag` lists switches for media, stickers, moderation, watchers, broadcast and maintenance. Use `.flag watchers off` to pause notifications. Maintenance and quiet hours restrict ordinary users. Existing background jobs and group protections have their own controls.
 - `.policy rate 20` sets the per-sender command allowance per minute from 1 to 120. `.policy quiet 22:00-07:00` uses server local time. Use `.policy quiet off` to clear it. `.disable <command>` and `.enable <command>` control individual commands.
 - `.audit [count or command]` shows recent outcomes. The database keeps up to 250 entries. Use `.audit clear` to clear history. `.metrics` shows process-lifetime counters. `.wrapped` summarizes chat activity and `.wrapped reset` starts a new baseline.
 - `.monitor on` enables storage of up to 200 event times, directions and message types for this chat. Use `status`, `list`, `chats`, `export`, `off` or `clear`. Turning it off leaves prior entries until cleared. Only enable this where participants agree.
@@ -104,5 +76,3 @@ The implementation lives in [plugins/xasena.js](../plugins/xasena.js) and [core/
 ## Compatibility
 
 Shortcuts include `.s` for stickers, `.contact` for contacts, `.sa` for audio stickers, `.getprivacy` for privacy and `.sudo list` for the sudo list. `.sudo add` and `.sudo del` use a reply or mention in groups and the current contact in a direct chat. Use these only for people you trust with owner-level commands.
-
-Command names overlap with X-Asena, but syntax, access and output can differ. Alexa MD uses explicit assistant requests, limited approved actions, reminder schedules and notification watchers. X-Asena’s unrestricted plugin dispatch, code execution, autonomous moderation loops, bulk direct messaging, image generation, full authentication exports and web-based credential editing are outside this implementation. Pair with Alexa’s existing QR page or phone pairing flow.

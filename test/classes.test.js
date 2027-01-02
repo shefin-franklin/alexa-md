@@ -155,11 +155,3 @@ test("video notes and captioned documents reach their typed handlers", () => {
   assert.equal(new sdk.Document(doc.sock, doc.msg).fileName, "notes.pdf");
   assert.equal(extractText(doc).text, "notes");
 });
-
-test("direct YouTube download helpers also honor the pause", async () => {
-  await assert.rejects(require("../plugins/utils/yt-engine").download("fixture"), { code: "FEATURE_DISABLED" });
-  const yt = require("../plugins/utils/yt");
-  for (const method of ["downloadAudio", "downloadVideo", "downloadFromAPI"]) {
-    await assert.rejects(yt[method]("fixture"), { code: "FEATURE_DISABLED" });
-  }
-});

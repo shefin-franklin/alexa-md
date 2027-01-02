@@ -1,11 +1,9 @@
 [
   "afk",
-  "autodl",
   "autostatus",
   "autovv",
   "call",
   "call-reject",
-  "chatbot",
   "commands",
   "converters",
   "external-plugin",
@@ -23,12 +21,12 @@
   "pdf",
   "restart",
   "schedule",
-  "social",
+  "services",
   "take",
   "test",
   "updater",
   "wamsg",
   "warn",
   "welcome",
-  "youtube"
+  "xasena"
 ]

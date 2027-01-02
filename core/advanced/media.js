@@ -45,19 +45,6 @@ function install() {
     catch { fail("No readable sticker pack metadata."); }
     return say(m, [data["sticker-pack-name"], data["sticker-pack-publisher"], data["sticker-pack-id"]].filter(Boolean).join("\n"));
   });
-  if (!require("../features").privateServices) return;
-  register("removebg", "", "Submit a replied image to remove.bg", "edit", async m => {
-    if (!await require("../../plugins/utils/guards").hostOnly(m)) return;
-    if (!process.env.REMOVEBG_API_KEY || !m.reply_message?.image) fail("Configure REMOVEBG_API_KEY and reply to an image.");
-    const data = await m.reply_message.download("buffer");
-    if (data.length > 10000000) fail("Image exceeds 10 MB.");
-    const body = new FormData();
-    body.set("image_file", new Blob([data]), "image.jpg");
-    const res = await fetch("https://api.remove.bg/v1.0/removebg", { method: "POST", body,
-      headers: { "X-Api-Key": process.env.REMOVEBG_API_KEY }, signal: AbortSignal.timeout(30000), redirect: "error" });
-    if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) fail("Background removal failed.");
-    return m.sendMessage(Buffer.from(await res.arrayBuffer()), "image");
-  }, { self: true });
 }
 
 module.exports = { install, render };

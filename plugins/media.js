@@ -15,7 +15,6 @@ const {
   circle,
   rotate,
   trim,
-  findMusic,
   withTempFile,
   accountKey,
 } = require("./utils");
@@ -272,47 +271,6 @@ Module(
         await message.send(fs.readFileSync(out), "video");
       });
     });
-  },
-);
-Module(
-  {
-    pattern: "find ?(.*)",
-    desc: Lang.FIND_DESC,
-    usage: Lang.FIND_USAGE,
-    use: "search",
-  },
-  async (message, match) => {
-    if (!message.reply_message?.audio)
-      return await message.sendReply(Lang.NEED_MUSIC);
-    const reply = message.reply_message;
-    const bytes = Number(reply.data.message?.documentMessage?.fileLength || 0);
-    if (reply.duration > 60 || (reply.document && bytes > 3 * 1024 * 1024))
-      return await message.send(
-        Lang.AUDIO_TOO_LONG.format(helpPrefix()),
-      );
-    var audio = await message.reply_message.download("buffer");
-    var data = await findMusic(audio);
-    if (!data) return await message.sendReply(Lang.NO_MATCH);
-    const external = data.external_metadata || {};
-    function getDuration(millis) {
-      var minutes = Math.floor(millis / 60000);
-      var seconds = ((millis % 60000) / 1000).toFixed(0);
-      return minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
-    }
-    const Message = {
-      text: Lang.FIND_RESULT.format(
-        data.title,
-        data.artists?.map((e) => e.name + " "),
-        data.release_date,
-        getDuration(data.duration_ms),
-        data.album?.name,
-        data.genres?.map((e) => e.name + " "),
-        data.label,
-        "spotify" in external ? Lang.AVAILABLE : Lang.UNAVAILABLE,
-        "youtube" in external ? "https://youtu.be/" + external.youtube.vid : Lang.UNAVAILABLE
-      ),
-    };
-    await message.client.sendMessage(message.jid, Message);
   },
 );
 async function rotateAndSend(message, angle) {
